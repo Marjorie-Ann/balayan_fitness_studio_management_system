@@ -46,7 +46,7 @@ const SignInPage = ({
       if (!response.ok) {
         setStatus({
           type: "error",
-          text: data.message || "Sign In failed.",
+          text: data.error || data.message || "Sign In failed.",
         });
         setUsername("");
         setPassword("");
