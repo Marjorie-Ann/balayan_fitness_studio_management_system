@@ -1470,3 +1470,54 @@ header > small {
   border-radius: 6px;
   font-size: 12px;
 }
+
+/* Objective 2.5.1: Client Notifications Dropdown */
+.client-notif-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.client-notif-header {
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #d4af37;
+  font-size: 13px;
+}
+
+.client-notif-list {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.client-notif-item {
+  padding: 8px 6px;
+  border-bottom: 1px solid #ece7d8;
+  cursor: pointer;
+  text-align: left;
+}
+
+.client-notif-item:hover {
+  background-color: #fbf8ef;
+}
+
+.client-notif-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #111111;
+  margin-bottom: 2px;
+}
+
+.client-notif-top small {
+  color: #666666;
+  font-size: 11px;
+}
+
+@media (max-width: 768px) {
+  .client-membership-grid,
+  .client-progress-summary,
+  .client-appt-form {
+    grid-template-columns: 1fr;
+  }
+}
