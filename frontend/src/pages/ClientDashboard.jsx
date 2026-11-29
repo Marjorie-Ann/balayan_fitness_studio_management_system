@@ -47,3 +47,12 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         const availJson = await availRes.json();
         setSlots(Array.isArray(availJson) ? availJson : []);
       }
+
+      // 2.3.3 Display appointment status
+      const apptRes = await fetch(
+        `http://localhost:3000/client/appointments/${client.client_id}`
+      );
+      if (apptRes.ok) {
+        const apptJson = await apptRes.json();
+        setAppointments(Array.isArray(apptJson) ? apptJson : []);
+      }
