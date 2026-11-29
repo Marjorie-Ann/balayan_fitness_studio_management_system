@@ -49,7 +49,7 @@ export const findClientQrById = async (clientId) => {
 // 2.3.1 Display trainer availability
 export const fetchAvailableTrainerSlots = async () => {
     const [rows] = await pool.query(
-        "SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name, t.specialization, ta.available_date, ta.start_time, ta.end_time FROM trainer_availability ta JOIN trainers t ON ta.trainer_id = t.trainer_id WHERE ta.slot_status = 'Available' ORDER BY ta.available_date ASC, ta.start_time ASC"
+        "SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name, ta.available_date, ta.start_time, ta.end_time FROM trainer_availability ta JOIN trainers t ON ta.trainer_id = t.trainer_id WHERE ta.slot_status = 'Available' ORDER BY ta.available_date ASC, ta.start_time ASC"
     );
     return rows;
 };
@@ -73,7 +73,7 @@ export const findAvailabilityById = async (availabilityId) => {
 
 export const checkDuplicateAppointment = async (clientId, availabilityId) => {
     const [rows] = await pool.query(
-        "SELECT * FROM appointments WHERE client_id = ? AND availability_id = ? AND status != 'Rejected'",
+        "SELECT * FROM appointments WHERE client_id = ? AND availability_id = ? AND appointment_status != 'Rejected'",
         [clientId, availabilityId]
     );
     return rows;
@@ -81,7 +81,7 @@ export const checkDuplicateAppointment = async (clientId, availabilityId) => {
 
 export const insertAppointment = async (data) => {
     const [result] = await pool.query(
-        "INSERT INTO appointments (client_id, trainer_id, availability_id, appointment_date, start_time, end_time, status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')",
+        "INSERT INTO appointments (client_id, trainer_id, availability_id, appointment_date, start_time, end_time, appointment_status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')",
         [data.client_id, data.trainer_id, data.availability_id, data.appointment_date, data.start_time, data.end_time]
     );
     return result.insertId;
@@ -90,7 +90,7 @@ export const insertAppointment = async (data) => {
 // 2.3.3 Display appointment status and schedule change request
 export const findAppointmentsByClientId = async (clientId) => {
     const [rows] = await pool.query(
-        "SELECT a.appointment_id, t.full_name AS trainer_name, a.appointment_date, a.start_time, a.end_time, a.status, a.rejection_reason, a.requested_new_availability_id, a.change_request_status FROM appointments a JOIN trainers t ON a.trainer_id = t.trainer_id WHERE a.client_id = ? ORDER BY a.appointment_date DESC, a.start_time DESC",
+        "SELECT a.appointment_id, t.full_name AS trainer_name, a.appointment_date, a.start_time, a.end_time, a.appointment_status AS status, a.rejection_reason, a.requested_new_availability_id, a.change_request_status FROM appointments a JOIN trainers t ON a.trainer_id = t.trainer_id WHERE a.client_id = ? ORDER BY a.appointment_date DESC, a.start_time DESC",
         [clientId]
     );
     return rows;
