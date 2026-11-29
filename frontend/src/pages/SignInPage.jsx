@@ -1,3 +1,4 @@
+// Objective 2.1.1: Implement client login (Updated to handle client backend response format)
 import { useState, useEffect } from "react";
 import FormContainer from "../components/FormContainer";
 import HeaderContainer from "../components/HeaderContainer";
@@ -63,10 +64,15 @@ const SignInPage = ({
         const data = await response.json();
 
         if (response.ok) {
-          loggedInUser = data.data || data.user || data.trainer || data;
+          // Handles both trainer/admin format and client format (data.message object)
+          loggedInUser =
+            data.data ||
+            data.user ||
+            data.trainer ||
+            (typeof data.message === "object" ? data.message : data);
           break;
         } else {
-          lastErrorMessage = data.message || lastErrorMessage;
+          lastErrorMessage = data.error || data.message || lastErrorMessage;
         }
       }
 
@@ -80,6 +86,9 @@ const SignInPage = ({
         setShowPassword(false);
         return;
       }
+
+      // Save user session for client dashboard and password updates
+      localStorage.setItem("bfs_user", JSON.stringify(loggedInUser));
 
       setUsername("");
       setPassword("");
