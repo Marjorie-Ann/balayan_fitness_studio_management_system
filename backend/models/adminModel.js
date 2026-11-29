@@ -329,6 +329,8 @@ export const getAllPayments = async ({ search, date, status } = {}) => {
         params.push(wildcard, wildcard);
     }
 
+
+
     // Filter by specific payment date (YYYY-MM-DD)
     if (date && date.trim() !== "") {
         query += ` AND DATE(p.payment_date) = ?`;
@@ -354,6 +356,37 @@ export const confirmCashPaymentById = async (paymentId) => {
         [paymentId]
     );
     return result.affectedRows;
+};
+
+// Update Pending payment record
+export const updatePaymentById = async (paymentId, { client_id, membership_id, amount, payment_status }) => {
+    const [result] = await db.query(
+        `UPDATE payments 
+         SET client_id = ?, membership_id = ?, amount = ?, payment_status = ?
+         WHERE payment_id = ?`,
+        [client_id, membership_id || null, amount, payment_status, paymentId]
+    );
+    return result.affectedRows;
+};
+
+// Check if a membership plan already has a Paid payment record
+export const findPaidPaymentByMembershipId = async (membershipId, excludePaymentId = null) => {
+    let query = `
+        SELECT payment_id, transaction_id, amount, payment_status,
+               DATE_FORMAT(payment_date, '%Y-%m-%d') AS payment_date
+        FROM payments
+        WHERE membership_id = ? AND payment_status = 'Paid'
+    `;
+    const params = [membershipId];
+
+    if (excludePaymentId) {
+        query += ` AND payment_id != ?`;
+        params.push(excludePaymentId);
+    }
+
+    query += ` LIMIT 1`;
+    const [rows] = await db.query(query, params);
+    return rows[0];
 };
 
 // ==========================================
