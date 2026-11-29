@@ -31,11 +31,12 @@ export const getAllClients = async () => {
 // ==================== ACCOUNT CREATION (1.2) ====================
 
 const validateAccountFields = ({ email, contact_number, password }) => {
-    if (!validator.isEmail(String(email))) {
-        throw new ValidationError("Improper email format.", 400);
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    if (!validator.isEmail(cleanEmail) || !cleanEmail.endsWith("@gmail.com")) {
+        throw new ValidationError("Email must be a valid @gmail.com address.", 400);
     }
-    if (!validator.isNumeric(String(contact_number), { no_symbols: true }) || String(contact_number).length > 11) {
-        throw new ValidationError("Contact number must be digits only, up to 11 digits.", 400);
+    if (!/^\d{11}$/.test(String(contact_number || ""))) {
+        throw new ValidationError("Contact number must be exactly 11 digits.", 400);
     }
     if (!validator.isStrongPassword(String(password))) {
         throw new ValidationError("Password is not strong enough. Use at least 8 characters with uppercase, lowercase, a number and a symbol.", 400);
@@ -87,7 +88,11 @@ export const createClientAccount = async (data) => {
     });
 
     // 7. Generate scannable QR Code image (Base64 Data URL) para ma-display agad sa frontend
-    const qrCodeImage = await QRCode.toDataURL(uniqueCode);
+    const qrCodeImage = await QRCode.toDataURL(uniqueCode, {
+        width: 420,
+        margin: 4,
+        errorCorrectionLevel: "L",
+    });
 
     return {
         client_id: created.client_id,
@@ -210,9 +215,20 @@ export const updateMembership = async (membershipId, updateData) => {
         throw new ValidationError("Membership record not found.", 404);
     }
 
+    const toDateStr = (val) => {
+        if (!val) return "";
+        if (val instanceof Date) {
+            const yyyy = val.getFullYear();
+            const mm = String(val.getMonth() + 1).padStart(2, "0");
+            const dd = String(val.getDate()).padStart(2, "0");
+            return `${yyyy}-${mm}-${dd}`;
+        }
+        return String(val).slice(0, 10);
+    };
+
     const membership_type = updateData.membership_type || existing.membership_type;
-    const start_date = updateData.start_date || existing.start_date;
-    const expiration_date = updateData.expiration_date || existing.expiration_date;
+    const start_date = toDateStr(updateData.start_date || existing.start_date);
+    const expiration_date = toDateStr(updateData.expiration_date || existing.expiration_date);
 
     // Auto-compute status based on dates unless manually overridden with valid value
     let status = computeMembershipStatus(start_date, expiration_date);
@@ -302,6 +318,15 @@ export const recordCashPayment = async (paymentData) => {
         if (Number(membership.client_id) !== Number(client_id)) {
             throw new ValidationError("Membership record does not belong to the selected client.", 400);
         }
+
+        // Prevent duplicate payment for an already-paid membership plan
+        const alreadyPaid = await adminModel.findPaidPaymentByMembershipId(membership_id);
+        if (alreadyPaid) {
+            throw new ValidationError(
+                `This ${membership.membership_type} membership plan (Exp: ${membership.expiration_date}) is already paid under ${alreadyPaid.transaction_id}.`,
+                409
+            );
+        }
     }
 
     // Mark as 'Paid' only after Admin confirms cash has been received
@@ -340,9 +365,76 @@ export const confirmCashPayment = async (paymentId) => {
         throw new ValidationError("Payment is already marked as Paid.", 400);
     }
 
+    // Prevent confirming as Paid if another payment already paid this membership plan
+    if (existing.membership_id) {
+        const alreadyPaid = await adminModel.findPaidPaymentByMembershipId(existing.membership_id, paymentId);
+        if (alreadyPaid) {
+            throw new ValidationError(
+                `This membership plan was already paid under ${alreadyPaid.transaction_id}.`,
+                409
+            );
+        }
+    }
+
     await adminModel.confirmCashPaymentById(paymentId);
     return await adminModel.findPaymentById(paymentId);
 };
+
+// Update existing payment record
+export const updateCashPayment = async (paymentId, paymentData) => {
+    const existing = await adminModel.findPaymentById(paymentId);
+    if (!existing) {
+        throw new ValidationError("Payment record not found.", 404);
+    }
+
+    const { client_id, membership_id, amount, cash_received } = paymentData;
+
+    if (!client_id || !membership_id || amount === undefined || amount === null || amount === "") {
+        throw new ValidationError("Client, membership plan, and payment amount are required.", 400);
+    }
+
+    const numericAmount = Number(amount);
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+        throw new ValidationError("Payment amount must be greater than 0.", 400);
+    }
+
+    const client = await adminModel.findClientById(client_id);
+    if (!client) {
+        throw new ValidationError("Selected client does not exist.", 404);
+    }
+
+    if (membership_id) {
+        const membership = await adminModel.findMembershipById(membership_id);
+        if (!membership) {
+            throw new ValidationError("Selected membership record does not exist.", 404);
+        }
+        if (Number(membership.client_id) !== Number(client_id)) {
+            throw new ValidationError("Membership record does not belong to the selected client.", 400);
+        }
+
+        // Prevent duplicate payment for an already-paid membership plan
+        const alreadyPaid = await adminModel.findPaidPaymentByMembershipId(membership_id, paymentId);
+        if (alreadyPaid) {
+            throw new ValidationError(
+                `This ${membership.membership_type} membership plan is already paid under ${alreadyPaid.transaction_id}.`,
+                409
+            );
+        }
+    }
+
+    const isConfirmed = cash_received === true || cash_received === "true" || cash_received === 1;
+    const payment_status = isConfirmed ? "Paid" : "Pending";
+
+    await adminModel.updatePaymentById(paymentId, {
+        client_id,
+        membership_id: membership_id || null,
+        amount: numericAmount.toFixed(2),
+        payment_status
+    });
+
+    return await adminModel.findPaymentById(paymentId);
+};
+
 
 // ==========================================
 // 1.5 QR CODE ATTENDANCE MANAGEMENT SERVICES

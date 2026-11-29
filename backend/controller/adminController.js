@@ -256,6 +256,29 @@ export const confirmCashPayment = async (req, res) => {
     }
 };
 
+export const updateCashPayment = async (req, res) => {
+    try {
+        const payment = await adminService.updateCashPayment(req.params.id, req.body);
+        res.status(200).json({
+            success: true,
+            message: "Payment record updated successfully.",
+            data: payment
+        });
+    } catch (error) {
+        if (error instanceof ValidationError) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message
+            });
+        }
+        res.status(500).json({
+            success: false,
+            message: "Failed to update payment record.",
+            error: error.message
+        });
+    }
+};
+
 // ==========================================
 // 1.5 QR CODE ATTENDANCE MANAGEMENT CONTROLLERS
 // ==========================================

@@ -47,6 +47,7 @@ router.put("/memberships/:id", updateMembership);
 router.post("/payments", recordCashPayment);
 router.get("/payments", getAllPayments);
 router.patch("/payments/:id/confirm", confirmCashPayment);
+router.put("/payments/:id", updateCashPayment);
 
 // 1.5.1 & 1.5.2 QR Code Attendance Management
 router.post("/attendance/scan", scanQrAttendance);
