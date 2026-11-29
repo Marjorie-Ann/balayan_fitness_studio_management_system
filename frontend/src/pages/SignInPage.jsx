@@ -34,19 +34,39 @@ const SignInPage = ({
       return;
     }
 
+    const endpoints = [
+      "http://localhost:3000/admin/login",
+      "http://localhost:3000/trainer/login",
+      "http://localhost:3000/client/login",
+    ];
+
     try {
-      const response = await fetch("http://localhost:3000/trainer/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+      let loggedInUser = null;
+      let lastErrorMessage = "Sign In failed.";
 
-      const data = await response.json();
+      for (const url of endpoints) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
 
-      if (!response.ok) {
+        if (response.status === 404) continue;
+
+        const data = await response.json();
+
+        if (response.ok) {
+          loggedInUser = data.data || data.user || data.trainer || data;
+          break;
+        } else {
+          lastErrorMessage = data.message || lastErrorMessage;
+        }
+      }
+
+      if (!loggedInUser) {
         setStatus({
           type: "error",
-          text: data.error || data.message || "Sign In failed.",
+          text: lastErrorMessage,
         });
         setUsername("");
         setPassword("");
@@ -59,7 +79,7 @@ const SignInPage = ({
       setShowPassword(false);
 
       if (onLoginSuccess) {
-        onLoginSuccess(data.user || data.trainer || data);
+        onLoginSuccess(loggedInUser);
       }
     } catch (error) {
       setStatus({
