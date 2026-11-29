@@ -524,7 +524,6 @@ export const adminLogin = async ({ username, password }) => {
     }
     return { user_id: user.user_id, username: user.username, role: user.role };
 };
-
 export const getClientQr = async (clientId) => {
     const client = await adminModel.findClientById(clientId);
     if (!client) {
