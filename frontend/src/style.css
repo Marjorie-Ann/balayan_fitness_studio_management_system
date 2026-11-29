@@ -1419,3 +1419,54 @@ header > small {
   gap: 8px;
   font-size: 13px;
 }
+
+/* Objective 2.3.1 - 2.3.3: Appointment Request & Schedule Change Form */
+.client-appt-form {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.client-appt-form select {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d4af37;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #111111;
+  font-size: 14px;
+}
+
+.client-appt-form button {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+}
+
+.client-success-msg {
+  color: #16a34a;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.client-change-note {
+  font-size: 12px;
+  color: #b45309;
+  margin-top: 4px;
+}
+
+.client-inline-change {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.client-inline-change select {
+  padding: 6px 8px;
+  border: 1px solid #d4af37;
+  border-radius: 6px;
+  font-size: 12px;
+}
