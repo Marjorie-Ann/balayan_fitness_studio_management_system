@@ -31,3 +31,12 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
       } else {
         setMemberships([]);
       }
+
+      // 2.2.2 Generate and display individual QR code
+      const qrRes = await fetch(
+        `http://localhost:3000/client/qr/${client.client_id}`
+      );
+      if (qrRes.ok) {
+        const qrJson = await qrRes.json();
+        setQrData(qrJson.message || null);
+      }
