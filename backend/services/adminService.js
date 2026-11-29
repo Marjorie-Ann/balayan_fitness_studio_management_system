@@ -156,8 +156,6 @@ export const createTrainerAccount = async (data) => {
     };
 };
 
-
-
 // ==========================================
 // 1.3 MEMBERSHIP MANAGEMENT SERVICES
 // ==========================================
@@ -435,7 +433,6 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     return await adminModel.findPaymentById(paymentId);
 };
 
-
 // ==========================================
 // 1.5 QR CODE ATTENDANCE MANAGEMENT SERVICES
 // ==========================================
@@ -510,7 +507,15 @@ export const adminLogin = async ({ username, password }) => {
         throw new ValidationError("Username and password are required.", 400);
     }
     const user = await adminModel.findAdminByUsername(username);
-    const ok = user ? await bcrypt.compare(password, user.password) : false;
+    if (!user) {
+        throw new ValidationError("Invalid username or password.", 401);
+    }
+
+    const isHashed = String(user.password).startsWith("$2");
+    const ok = isHashed
+        ? await bcrypt.compare(password, user.password)
+        : password === user.password;
+
     if (!ok) {
         throw new ValidationError("Invalid username or password.", 401);
     }

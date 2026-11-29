@@ -22,8 +22,8 @@ export const login = async (req, res) => {
 
 // Trainer change password
 export const changePassword = async (req, res) => {
-    const { username, newPassword, confirmPassword } = req.body;
-    const data = { username, newPassword, confirmPassword };
+    const { username, oldPassword, newPassword, confirmPassword } = req.body;
+    const data = { username, oldPassword, newPassword, confirmPassword };
 
     try {
         const result = await trainerService.changePassword(data);

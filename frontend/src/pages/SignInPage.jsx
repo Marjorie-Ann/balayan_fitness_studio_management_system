@@ -42,7 +42,7 @@ const SignInPage = ({
 
     try {
       let loggedInUser = null;
-      let lastErrorMessage = "Sign In failed.";
+      let lastErrorMessage = "Invalid username or password.";
 
       for (const url of endpoints) {
         const response = await fetch(url, {
@@ -52,6 +52,13 @@ const SignInPage = ({
         });
 
         if (response.status === 404) continue;
+
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          const textResponse = await response.text();
+          console.error(`Non-JSON response from ${url}:`, textResponse);
+          continue;
+        }
 
         const data = await response.json();
 
@@ -82,6 +89,7 @@ const SignInPage = ({
         onLoginSuccess(loggedInUser);
       }
     } catch (error) {
+      console.error("Sign in error:", error);
       setStatus({
         type: "error",
         text: "Cannot connect to server.",
