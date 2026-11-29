@@ -84,3 +84,243 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
   useEffect(() => {
     fetchAllClientData();
   }, [fetchAllClientData]);
+
+  // 2.1.1 Implement client logout
+  const handleLogoutClick = async () => {
+    try {
+      await fetch("http://localhost:3000/client/logout", { method: "POST" });
+    } catch (err) {
+      console.error("Logout request error:", err);
+    }
+    if (onLogout) onLogout();
+  };
+
+  const handleMarkNotifRead = (notificationId) => {
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.notification_id === notificationId ? { ...n, is_read: 1 } : n
+      )
+    );
+  };
+
+  const activeMembership = memberships[0] || null;
+  const latestProgress = progress[0] || null;
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+  };
+
+  return (
+    <div className="dash-layout">
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Collapsible Sidebar */}
+      <aside className={`dash-sidebar ${sidebarOpen ? "open" : ""}`}>
+        <div className="sidebar-brand-row">
+          <div className="sidebar-brand">
+            <h3>BALAYAN FITNESS</h3>
+            <span>Client Portal</span>
+          </div>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setSidebarOpen(false)}
+          >
+            ✕
+          </button>
+        </div>
+
+        <nav className="sidebar-nav">
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === "overview" ? "active" : ""}`}
+            onClick={() => selectTab("overview")}
+          >
+            Dashboard Overview
+          </button>
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === "qr" ? "active" : ""}`}
+            onClick={() => selectTab("qr")}
+          >
+            My QR Code
+          </button>
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === "appointments" ? "active" : ""}`}
+            onClick={() => selectTab("appointments")}
+          >
+            Trainer Appointments
+          </button>
+          <button
+            type="button"
+            className={`sidebar-link ${activeTab === "progress" ? "active" : ""}`}
+            onClick={() => selectTab("progress")}
+          >
+            Fitness Progress
+          </button>
+        </nav>
+
+        {/* Objective 2.1.2 Change Password & Objective 2.1.1 Logout */}
+        <div className="sidebar-footer client-sidebar-footer">
+          <button
+            type="button"
+            className="btn-gold client-sidebar-pass-btn"
+            onClick={() => {
+              setSidebarOpen(false);
+              if (onGoToChangePassword) onGoToChangePassword();
+            }}
+          >
+            Change Password
+          </button>
+          <button
+            type="button"
+            className="sidebar-logout"
+            onClick={handleLogoutClick}
+          >
+            Log Out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="dash-main-area">
+        <header className="dash-header">
+          <div className="dash-header-left">
+            <h2>BALAYAN FITNESS STUDIO</h2>
+          </div>
+
+          <div className="dash-actions">
+            <button type="button" onClick={() => selectTab("qr")}>
+              My QR Code
+            </button>
+            <ClientNotifications
+              notifications={notifications}
+              onMarkRead={handleMarkNotifRead}
+            />
+            <button
+              type="button"
+              className="menu-toggle-btn"
+              onClick={() => setSidebarOpen(true)}
+            >
+              ☰
+            </button>
+          </div>
+        </header>
+
+        <main className="dash-content">
+          <div className="dash-page-header">
+            <h2>Welcome, {client?.full_name || "Client"}</h2>
+            <p>Manage your membership, QR attendance code, appointments, and fitness progress.</p>
+          </div>
+
+          {/* Summary Cards */}
+          <div className="summary-grid">
+            <div className="summary-card">
+              <span>Membership Status</span>
+              <strong
+                className={`summary-value ${
+                  activeMembership?.status === "Active"
+                    ? "status-accepted"
+                    : "status-rejected"
+                }`}
+              >
+                {activeMembership ? activeMembership.status : "None"}
+              </strong>
+            </div>
+
+            <div className="summary-card">
+              <span>Current Plan</span>
+              <strong className="summary-value">
+                {activeMembership ? activeMembership.membership_type : "N/A"}
+              </strong>
+            </div>
+
+            <div className="summary-card">
+              <span>Total Appointments</span>
+              <strong className="summary-value">{appointments.length}</strong>
+            </div>
+
+            <div className="summary-card">
+              <span>Latest BMI</span>
+              <strong className="summary-value">
+                {latestProgress ? latestProgress.bmi : "N/A"}
+              </strong>
+            </div>
+          </div>
+
+          {/* Overview Tab: Shows all core Objective 2 features */}
+          {activeTab === "overview" && (
+            <>
+              <ClientMembership memberships={memberships} />
+
+              <div className="dash-box client-qr-banner">
+                <div>
+                  <h3>Attendance QR Code</h3>
+                  <p className="client-subtext">
+                    Open your dedicated QR code view for quick front-desk scanning.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-gold"
+                  onClick={() => selectTab("qr")}
+                >
+                  Open My QR Code
+                </button>
+              </div>
+
+              <TrainerAppointmentRequest
+                clientId={client?.client_id}
+                slots={slots}
+                onAppointmentBooked={fetchAllClientData}
+              />
+
+              <ClientAppointments
+                appointments={appointments}
+                availableSlots={slots}
+                onScheduleChanged={fetchAllClientData}
+              />
+
+              <ClientFitnessProgress records={progress} />
+            </>
+          )}
+
+          {/* Dedicated My QR Code View */}
+          {activeTab === "qr" && (
+            <ClientQrCode qrData={qrData} membership={activeMembership} />
+          )}
+
+          {/* Dedicated Trainer Appointments View */}
+          {activeTab === "appointments" && (
+            <>
+              <TrainerAppointmentRequest
+                clientId={client?.client_id}
+                slots={slots}
+                onAppointmentBooked={fetchAllClientData}
+              />
+              <ClientAppointments
+                appointments={appointments}
+                availableSlots={slots}
+                onScheduleChanged={fetchAllClientData}
+              />
+            </>
+          )}
+
+          {/* Dedicated Fitness Progress View */}
+          {activeTab === "progress" && (
+            <ClientFitnessProgress records={progress} />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default ClientDashboard;
