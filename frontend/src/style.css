@@ -1357,3 +1357,65 @@ header > small {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* Objective 2.2.2: Individual QR Code Display */
+.client-qr-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.client-subtext {
+  font-size: 13px;
+  color: #555555;
+  margin-top: 4px;
+}
+
+.client-qr-wrapper {
+  text-align: center;
+}
+
+.client-qr-card {
+  max-width: 380px;
+  margin: 20px auto 6px auto;
+  padding: 26px 20px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #111111 0%, #222222 100%);
+  border: 2px solid #d4af37;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.client-qr-frame {
+  background-color: #ffffff;
+  padding: 16px;
+  border-radius: 12px;
+  display: inline-block;
+  border: 3px solid #d4af37;
+  margin-bottom: 16px;
+}
+
+.client-qr-name {
+  font-size: 20px;
+  font-weight: 800;
+  color: #d4af37;
+  margin-bottom: 4px;
+}
+
+.client-qr-code-text {
+  font-size: 13px;
+  color: #cccccc;
+  margin-bottom: 14px;
+}
+
+.client-qr-membership {
+  padding-top: 12px;
+  border-top: 1px solid #333333;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
