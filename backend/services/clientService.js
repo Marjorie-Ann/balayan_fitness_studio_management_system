@@ -135,7 +135,7 @@ export const requestAppointment = async (data) => {
     return appointmentId;
 };
 
-// 2.3.3 Display appointment status and schedule change request
+// 2.3.3 Display appointment status and schedule change request (Updated with validation checks)
 export const getAppointments = async (clientId) => {
     const appointments = await clientModel.findAppointmentsByClientId(clientId);
     return appointments;
@@ -149,6 +149,14 @@ export const requestScheduleChange = async (data) => {
     const appointment = await clientModel.findAppointmentById(data.appointment_id);
     if (appointment.length === 0) {
         throw new ValidationError("Appointment not found", 404);
+    }
+
+    if (appointment[0].status === 'Rejected') {
+        throw new ValidationError("Cannot request a schedule change for a rejected appointment", 400);
+    }
+
+    if (appointment[0].change_request_status === 'Pending') {
+        throw new ValidationError("A schedule change request is already pending for this appointment", 400);
     }
 
     const newSlot = await clientModel.findAvailabilityById(data.requested_new_availability_id);
@@ -178,4 +186,4 @@ export const markAsRead = async (notificationId) => {
         throw new ValidationError("Notification not found", 404);
     }
     return "Notification marked as read";
-}; 
+};
