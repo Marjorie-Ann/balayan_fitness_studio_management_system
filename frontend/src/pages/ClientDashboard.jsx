@@ -40,3 +40,10 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         const qrJson = await qrRes.json();
         setQrData(qrJson.message || null);
       }
+
+      // 2.3.1 Display trainer availability
+      const availRes = await fetch("http://localhost:3000/client/availability");
+      if (availRes.ok) {
+        const availJson = await availRes.json();
+        setSlots(Array.isArray(availJson) ? availJson : []);
+      }
