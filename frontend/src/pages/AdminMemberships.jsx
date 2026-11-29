@@ -30,6 +30,9 @@ const computeExpirationDate = (startDateStr, planType) => {
 export default function AdminMemberships() {
   const [clients, setClients] = useState([]);
   const [memberships, setMemberships] = useState([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [form, setForm] = useState({
     client_id: "",
     membership_type: "Monthly",
@@ -125,6 +128,41 @@ export default function AdminMemberships() {
     setEditingClientName("");
     setForm({ client_id: "", membership_type: "Monthly", start_date: getTodayString() });
   };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setSearchQuery(searchInput);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearchQuery("");
+  };
+
+  const filteredMemberships = memberships.filter((m) => {
+    if (statusFilter && String(m.status || "").toLowerCase() !== statusFilter.toLowerCase()) {
+      return false;
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+
+    const startStr = m.start_date ? String(m.start_date).slice(0, 10) : "";
+    const expStr = m.expiration_date ? String(m.expiration_date).slice(0, 10) : "";
+
+    const searchableText = [
+      m.full_name,
+      m.membership_type,
+      startStr,
+      expStr,
+      m.status,
+    ]
+      .filter((v) => v !== null && v !== undefined)
+      .join(" ")
+      .toLowerCase();
+
+    return searchableText.includes(q);
+  });
 
   return (
     <div>
@@ -223,8 +261,45 @@ export default function AdminMemberships() {
           <div>
             <h3 style={{ margin: 0 }}>Membership Records</h3>
             <small style={{ color: "#6b7280" }}>
-              Showing {memberships.length} records
+              Showing {filteredMemberships.length} of {memberships.length} records
             </small>
+          </div>
+
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+              <input
+                type="text"
+                style={{ ...inputStyle, width: "240px", background: "#fff", color: "#111827" }}
+                placeholder="Search client, plan, date..."
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  setSearchQuery(e.target.value);
+                }}
+              />
+              <button type="submit" style={btnPrimary}>
+                Search
+              </button>
+              {(searchInput || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  style={btnCancel}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+
+            <select
+              style={inputStyle}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Expired">Expired</option>
+            </select>
           </div>
         </div>
 
@@ -236,11 +311,12 @@ export default function AdminMemberships() {
                 <th style={thTd}>Plan Type</th>
                 <th style={thTd}>Start Date</th>
                 <th style={thTd}>Expiration Date</th>
+                <th style={thTd}>Status</th>
                 <th style={thTd}>Action</th>
               </tr>
             </thead>
             <tbody>
-              {memberships.map((m) => (
+              {filteredMemberships.map((m) => (
                 <tr
                   key={m.membership_id}
                   style={{
@@ -253,12 +329,21 @@ export default function AdminMemberships() {
                   <td style={thTd}>{String(m.start_date).slice(0, 10)}</td>
                   <td style={thTd}>{String(m.expiration_date).slice(0, 10)}</td>
                   <td style={thTd}>
+                    <span style={{
+                      padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
+                      background: m.status === "Active" ? "#dcfce7" : "#fee2e2",
+                      color: m.status === "Active" ? "#166534" : "#991b1b"
+                    }}>
+                      {m.status}
+                    </span>
+                  </td>
+                  <td style={thTd}>
                     <button type="button" onClick={() => handleEdit(m)} style={btnSmallBlue}>Edit</button>
                   </td>
                 </tr>
               ))}
-              {memberships.length === 0 && (
-                <tr><td colSpan="5" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>No memberships found.</td></tr>
+              {filteredMemberships.length === 0 && (
+                <tr><td colSpan="6" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>No memberships found.</td></tr>
               )}
             </tbody>
           </table>
