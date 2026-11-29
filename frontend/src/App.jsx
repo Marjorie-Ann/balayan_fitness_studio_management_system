@@ -3,6 +3,7 @@ import WelcomePage from './pages/WelcomePage';
 import SignInPage from './pages/SignInPage';
 import ChangePassword from './pages/ChangePassword';
 import DashboardPage from './pages/DashboardPage';
+import AdminLayout from './components/AdminLayout';
 import './style.css';
 
 export default function App() {
@@ -19,10 +20,16 @@ export default function App() {
   }
 
   if (page === 'dashboard' && currentUser) {
-    const role = currentUser.role?.toLowerCase();
+    const userObj = currentUser.user || currentUser.data || currentUser;
+    const role = (userObj.role || '').toLowerCase();
 
-    // Temporary placeholder habang ginagawa pa ng mga kasama mo ang Admin at Client dashboards
-    if (role === 'admin' || role === 'client') {
+    // Admin Dashboard (CONNECTED)
+    if (role === 'admin') {
+      return <AdminLayout admin={userObj} onLogout={handleLogout} />;
+    }
+
+    // Client Dashboard Placeholder
+    if (role === 'client') {
       return (
         <div className="welcome-screen">
           <div className="welcome-content">
@@ -48,7 +55,7 @@ export default function App() {
     }
 
     // Trainer Dashboard
-    return <DashboardPage trainer={currentUser} onLogout={handleLogout} />;
+    return <DashboardPage trainer={userObj} onLogout={handleLogout} />;
   }
 
   return (
