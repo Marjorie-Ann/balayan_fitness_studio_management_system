@@ -39,14 +39,14 @@ export const logout = async () => {
     return "Logout successful";
 };
 
-// Trainer change password (plain text)
+// Trainer change password (with current/old password verification)
 export const changePassword = async (data) => {
-    if (!data.username || !data.newPassword || !data.confirmPassword) {
-        throw new ValidationError("All fields are required", 400);
+    if (!data.username || !data.oldPassword || !data.newPassword || !data.confirmPassword) {
+        throw new ValidationError("All fields are required.", 400);
     }
 
     if (data.newPassword !== data.confirmPassword) {
-        throw new ValidationError("New password and confirm password do not match", 400);
+        throw new ValidationError("New password and confirm password do not match.", 400);
     }
 
     const existing = await trainerModel.findTrainerByUsername(data.username);
@@ -59,6 +59,14 @@ export const changePassword = async (data) => {
 
     if (trainer.account_status !== 'Active') {
         throw new ValidationError("Account is inactive. Please contact admin.", 403);
+    }
+
+    if (trainer.password !== data.oldPassword) {
+        throw new ValidationError("Current password is incorrect.", 401);
+    }
+
+    if (data.oldPassword === data.newPassword) {
+        throw new ValidationError("New password must be different from your current password.", 400);
     }
 
     await trainerModel.updatePassword(trainer.user_id, data.newPassword);
