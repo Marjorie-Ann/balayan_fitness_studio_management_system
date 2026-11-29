@@ -12,6 +12,7 @@ import {
     recordCashPayment,
     getAllPayments,
     confirmCashPayment,
+    updateCashPayment,
     scanQrAttendance,
     getAllAttendance,
     adminLogin,
