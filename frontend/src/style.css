@@ -1290,3 +1290,70 @@ header > small {
   max-height: calc(100vh - 380px) !important;
   min-height: 400px;
 }
+
+/* Objective 2.1.2: Sidebar footer layout with Change Password button */
+.client-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.client-sidebar-pass-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+/* Objective 2.2.1: Membership Information Grid & Status Badges */
+.client-membership-grid,
+.client-progress-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.client-info-tile {
+  background: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+  color: #ffffff;
+  border: 1.5px solid #d4af37;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.client-info-tile span {
+  font-size: 12px;
+  color: #d4af37;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.client-info-tile strong {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.client-badge-active {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #16a34a;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.client-badge-expired {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #dc2626;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
