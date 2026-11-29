@@ -2,8 +2,8 @@ import { useState } from "react";
 import FormContainer from "../components/FormContainer";
 import HeaderContainer from "../components/HeaderContainer";
 
-const ChangePassword = ({ onBackToSignIn }) => {
-  const [username, setUsername] = useState("");
+const ChangePassword = ({ onBackToSignIn, currentUser }) => {
+  const [username, setUsername] = useState(currentUser?.username || "");
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,6 +27,55 @@ const ChangePassword = ({ onBackToSignIn }) => {
     }
 
     try {
+      const savedUser = currentUser || JSON.parse(localStorage.getItem("bfs_user") || "null");
+
+      // Check if logged-in user is a Client or verify client login first if coming from Sign In page
+      let clientUserId = savedUser?.role?.toLowerCase() === "client" ? savedUser.user_id : null;
+
+      if (!clientUserId) {
+        const checkClient = await fetch("http://localhost:3000/client/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password: oldPassword }),
+        });
+
+        if (checkClient.ok) {
+          const clientData = await checkClient.json();
+          clientUserId = clientData.message?.user_id;
+        }
+      }
+
+      if (clientUserId) {
+        const clientRes = await fetch("http://localhost:3000/client/change-password", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: clientUserId,
+            currentPassword: oldPassword,
+            newPassword,
+            confirmPassword,
+          }),
+        });
+
+        const clientResult = await clientRes.json();
+
+        if (clientRes.ok && clientResult.success) {
+          setStatus({ type: "success", text: "Password updated successfully!" });
+          setUsername("");
+          setOldPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
+          setShowOldPassword(false);
+          setShowNewPassword(false);
+          setShowConfirmPassword(false);
+          setTimeout(() => onBackToSignIn("Password updated successfully!"), 1200);
+        } else {
+          setStatus({ type: "error", text: clientResult.error || "Failed to update password." });
+        }
+        return;
+      }
+
+      // Default Trainer endpoint
       const res = await fetch("http://localhost:3000/trainer/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
