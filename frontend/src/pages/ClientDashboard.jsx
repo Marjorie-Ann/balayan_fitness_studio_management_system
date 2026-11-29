@@ -56,3 +56,12 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         const apptJson = await apptRes.json();
         setAppointments(Array.isArray(apptJson) ? apptJson : []);
       }
+
+      // 2.4.1 Display fitness progress records
+      const progRes = await fetch(
+        `http://localhost:3000/client/progress/${client.client_id}`
+      );
+      if (progRes.ok) {
+        const progJson = await progRes.json();
+        setProgress(Array.isArray(progJson) ? progJson : []);
+      }
