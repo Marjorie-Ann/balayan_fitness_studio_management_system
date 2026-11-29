@@ -46,6 +46,7 @@ function QrThumbnail({ code, onClick }) {
 }
 
 export default function AdminAccounts() {
+  const [roleTab, setRoleTab] = useState("Client");
   const [form, setForm] = useState({ full_name: "", email: "", contact_number: "", username: "", password: "" });
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
@@ -66,6 +67,7 @@ export default function AdminAccounts() {
       const rawUsers = usersRes.ok ? usersData.data || [] : [];
       const rawClients = clientsRes.ok ? clientsData.data || [] : [];
 
+      // I-map ang client details (kasama ang qr_code at client_id) gamit ang user_id o full_name
       const clientByUserId = new Map();
       const clientByName = new Map();
       rawClients.forEach((c) => {
@@ -146,7 +148,8 @@ export default function AdminAccounts() {
 
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:3000/admin/clients", {
+      const endpoint = roleTab === "Client" ? "/clients" : "/trainers";
+      const res = await fetch(`http://localhost:3000/admin${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -164,7 +167,7 @@ export default function AdminAccounts() {
       setForm({ full_name: "", email: "", contact_number: "", username: "", password: "" });
       await fetchUsers();
 
-      if (data.data) {
+      if (roleTab === "Client" && data.data) {
         setSelectedClientQr(data.data);
       }
     } catch (err) {
@@ -241,8 +244,19 @@ export default function AdminAccounts() {
       {/* Create Form Card */}
       <div style={cardStyle}>
         <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
-          <button type="button" style={tabActive}>
+          <button
+            type="button"
+            onClick={() => setRoleTab("Client")}
+            style={roleTab === "Client" ? tabActive : tabInactive}
+          >
             Create Client Account (with QR)
+          </button>
+          <button
+            type="button"
+            onClick={() => setRoleTab("Trainer")}
+            style={roleTab === "Trainer" ? tabActive : tabInactive}
+          >
+            Create Trainer Account
           </button>
         </div>
 
@@ -269,7 +283,7 @@ export default function AdminAccounts() {
           <input style={inputStyle} placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
           <input style={inputStyle} type="password" placeholder="Password (min 8 chars + special)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
           <button type="submit" disabled={loading} style={btnPrimary}>
-            {loading ? "Saving..." : "Save Client"}
+            {loading ? "Saving..." : `Save ${roleTab}`}
           </button>
         </form>
       </div>
@@ -341,6 +355,7 @@ const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", b
 const inputStyle = { padding: "10px", border: "1px solid #d1d5db", borderRadius: "8px", fontSize: "14px" };
 const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
 const tabActive = { padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const tabInactive = { padding: "8px 16px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "8px", cursor: "pointer" };
 const btnSmallBlue = { padding: "5px 10px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
 const btnSmallRed = { padding: "5px 10px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
