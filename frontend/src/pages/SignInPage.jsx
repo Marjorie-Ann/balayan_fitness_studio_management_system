@@ -1,4 +1,3 @@
-// Objective 2.1.1: Implement client login (Updated to handle client backend response format)
 import { useState, useEffect } from "react";
 import FormContainer from "../components/FormContainer";
 import HeaderContainer from "../components/HeaderContainer";
