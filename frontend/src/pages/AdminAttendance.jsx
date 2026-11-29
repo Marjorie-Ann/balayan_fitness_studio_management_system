@@ -1,8 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
+const getTodayString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 export default function AdminAttendance() {
   const [qrInput, setQrInput] = useState("");
+  const [selectedDate, setSelectedDate] = useState(getTodayString());
+  const [searchLog, setSearchLog] = useState("");
+  const [logs, setLogs] = useState([]);
   const [todayCount, setTodayCount] = useState(0);
   const [scanResult, setScanResult] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -14,8 +25,18 @@ export default function AdminAttendance() {
   const scannerRef = useRef(null);
   const lastScannedRef = useRef({ code: "", time: 0 });
 
-  const fetchSummaryCount = async () => {
+  const fetchLogs = async (date = selectedDate) => {
     try {
+      const url = date
+        ? `http://localhost:3000/admin/attendance?date=${encodeURIComponent(date)}`
+        : "http://localhost:3000/admin/attendance";
+      const res = await fetch(url);
+      const data = await res.json();
+      if (res.ok) {
+        const list = Array.isArray(data) ? data : data.data || [];
+        setLogs(list);
+      }
+
       const summaryRes = await fetch("http://localhost:3000/admin/dashboard-summary");
       const summaryData = await summaryRes.json();
       if (summaryRes.ok && summaryData.data) {
@@ -27,8 +48,10 @@ export default function AdminAttendance() {
   };
 
   useEffect(() => {
-    fetchSummaryCount();
+    fetchLogs(selectedDate);
+  }, [selectedDate]);
 
+  useEffect(() => {
     Html5Qrcode.getCameras()
       .then((devices) => {
         if (devices && devices.length > 0) {
@@ -75,7 +98,7 @@ export default function AdminAttendance() {
           client: data.data || null,
         });
         setQrInput("");
-        fetchSummaryCount();
+        fetchLogs(selectedDate);
       } else {
         setScanResult({
           allowed: false,
@@ -101,6 +124,7 @@ export default function AdminAttendance() {
         scannerRef.current.clear();
       }
 
+      // I-lock sa QR_CODE format lang + native BarcodeDetector para mas mabilis at accurate
       const html5QrCode = new Html5Qrcode("admin-qr-reader", {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         useBarCodeDetectorIfSupported: true,
@@ -156,8 +180,18 @@ export default function AdminAttendance() {
     submitQrCode(qrInput);
   };
 
+  const filteredLogs = logs.filter((log) => {
+    const q = searchLog.trim().toLowerCase();
+    if (!q) return true;
+    return [log.full_name, log.qr_code, log.time_in, String(log.attendance_date || "")]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
   return (
     <div>
+      {/* Scoped CSS: object-fit contain para hindi maputol ang gilid ng QR code */}
       <style>{`
         #admin-qr-reader {
           position: relative !important;
@@ -331,12 +365,85 @@ export default function AdminAttendance() {
           </div>
         </div>
       </div>
+
+      {/* Attendance Logs Table */}
+      <div style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "10px", flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Attendance Logs</h3>
+            <small style={{ color: "#6b7280" }}>Showing {filteredLogs.length} record(s)</small>
+          </div>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            <input
+              type="text"
+              style={{ ...inputStyle, width: "220px" }}
+              placeholder="Search client or QR..."
+              value={searchLog}
+              onChange={(e) => setSearchLog(e.target.value)}
+            />
+            <input
+              type="date"
+              style={inputStyle}
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+            />
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("")}
+                style={{ padding: "10px 12px", background: "#e5e7eb", border: "none", borderRadius: "8px", cursor: "pointer", fontSize: "13px" }}
+              >
+                Show All
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div style={{ overflowX: "auto" }}>
+          <table style={tableStyle}>
+            <thead>
+              <tr style={{ background: "#f9fafb", textAlign: "left" }}>
+                <th style={thTd}>Date</th>
+                <th style={thTd}>Time In</th>
+                <th style={thTd}>Client Name</th>
+                <th style={thTd}>QR Code</th>
+                <th style={thTd}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLogs.map((log) => (
+                <tr key={log.attendance_id} style={{ borderTop: "1px solid #e5e7eb" }}>
+                  <td style={thTd}>{log.attendance_date ? String(log.attendance_date).slice(0, 10) : "-"}</td>
+                  <td style={thTd}><strong>{log.time_in}</strong></td>
+                  <td style={thTd}>{log.full_name}</td>
+                  <td style={thTd}><code>{log.qr_code}</code></td>
+                  <td style={thTd}>
+                    <span style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600", background: "#dcfce7", color: "#166534" }}>
+                      Checked In
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {filteredLogs.length === 0 && (
+                <tr>
+                  <td colSpan="5" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>
+                    No attendance records found for this date.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }
+
 
 const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
 const inputStyle = { padding: "10px", border: "1px solid #d1d5db", borderRadius: "8px", fontSize: "14px" };
 const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
 const btnGreen = { padding: "8px 14px", background: "#16a34a", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
 const btnRed = { padding: "8px 14px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
+const thTd = { padding: "10px 12px" };
