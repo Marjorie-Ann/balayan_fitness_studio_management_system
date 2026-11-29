@@ -65,3 +65,22 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         const progJson = await progRes.json();
         setProgress(Array.isArray(progJson) ? progJson : []);
       }
+
+      // 2.5.1 Implement client notifications
+      if (client.user_id) {
+        const notifRes = await fetch(
+          `http://localhost:3000/client/notifications/${client.user_id}`
+        );
+        if (notifRes.ok) {
+          const notifJson = await notifRes.json();
+          setNotifications(Array.isArray(notifJson) ? notifJson : []);
+        }
+      }
+    } catch (error) {
+      console.error("Error loading client dashboard data:", error);
+    }
+  }, [client]);
+
+  useEffect(() => {
+    fetchAllClientData();
+  }, [fetchAllClientData]);
