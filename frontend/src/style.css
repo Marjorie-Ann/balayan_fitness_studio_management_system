@@ -1,25 +1,24 @@
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Arial', serif;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Arial', serif;
 }
 
 body {
-    padding: 0;
-    margin: 0;
+  padding: 0;
+  margin: 0;
 }
 
 .image {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
-    display: block;
-    margin: 0 auto 18px auto;
-    object-fit: cover;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  display: block;
+  margin: 0 auto 18px auto;
+  object-fit: cover;
 }
 
-/* ================= WELCOME PAGE ================= */
 .welcome-screen {
   background: black;
   color: #ffffff;
@@ -28,7 +27,7 @@ body {
   justify-content: center;
   padding: 24px;
   text-align: center;
-  height: 700px;
+  height: 1000px;
 }
 
 .welcome-content {
@@ -84,7 +83,6 @@ body {
   background-color: #e5c158;
 }
 
-
 .back-welcome-wrap {
   text-align: center;
   margin-top: 14px;
@@ -122,125 +120,120 @@ body {
 }
 
 header {
-    padding: 30px 20px;
-    margin: 20px auto 10px auto;
-    text-align: center;
+  padding: 30px 20px;
+  margin: 20px auto 10px auto;
+  text-align: center;
 }
 
 header > h1 {
-    font-size: 24px;
-    color: rgb(252, 252, 252);
+  font-size: 24px;
+  color: rgb(252, 252, 252);
 }
 
 header > small {
-    color: rgb(232, 188, 46);
+  color: rgb(232, 188, 46);
 }
 
 #formContainer header {
-    padding: 0 0 14px 0;
-    margin: 0 0 14px 0;
-    text-align: center;
+  padding: 0 0 14px 0;
+  margin: 0 0 14px 0;
+  text-align: center;
 }
 
 #formContainer {
-    width: 100%;
-    max-width: 400px;
-    margin: 0 auto;
-    padding: 28px 28px;
-    text-align: left;
-    font-weight: bolder;
-    border-radius: 12px;
-    background: rgb(0, 0, 0);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 1);
-    color: rgb(0, 0, 0);
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 28px 28px;
+  text-align: left;
+  font-weight: bolder;
+  border-radius: 12px;
+  background: rgb(0, 0, 0);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 1);
+  color: rgb(0, 0, 0);
 }
 
 #formContainer form {
-    margin: 0;
-    padding: 0;
-    color: rgb(252, 252, 252);
+  margin: 0;
+  padding: 0;
+  color: rgb(252, 252, 252);
 }
 
 #formContainer label {
-    display: block;
-    width: 100%;
-    font-size: 13px;
-    margin-bottom: 6px;
-    color: rgb(252, 252, 252);
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  margin-bottom: 6px;
+  color: rgb(252, 252, 252);
 }
 
 #formContainer input {
-    display: block;
-    width: 100%;
-    margin: 0 0 15px 0;
-    padding: 10px 14px;
-    box-sizing: border-box;
-    border-radius: 8px;
-    border: 2px solid rgb(232, 188, 46);
-    background-color: white;
-    color: #111827;
+  display: block;
+  width: 100%;
+  margin: 0 0 15px 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 2px solid rgb(232, 188, 46);
+  background-color: white;
+  color: #111827;
 }
 
 #formContainer button {
-    display: block;
-    width: 100%;
-    border-radius: 8px;
-    border: none;
-    background-color: rgb(89, 92, 96);
-    color: white;
-    font-weight: bold;
-    padding: 10px 14px;
-    margin-top: 8px;
-    cursor: pointer;
-    text-align: center;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  border: none;
+  background-color: rgb(89, 92, 96);
+  color: white;
+  font-weight: bold;
+  padding: 10px 14px;
+  margin-top: 8px;
+  cursor: pointer;
+  text-align: center;
 }
 
 #formContainer button:hover {
-    background-color: rgb(232, 188, 46);
+  background-color: rgb(232, 188, 46);
 }
 
 .password-wrapper {
-    position: relative;
-    width: 100%;
-}
-
-.password-wrapper {
-    position: relative;
-    width: 100%;
-    margin-bottom: 15px;
+  position: relative;
+  width: 100%;
+  margin-bottom: 15px;
 }
 
 .toggle-password {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent !important;
-    border: none !important;
-    color: #333 !important;
-    cursor: pointer;
-    width: auto !important;
-    height: auto !important;
-    padding: 0 !important;
-    margin: 0 !important;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+  color: #333 !important;
+  cursor: pointer;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 .status-message {
-    text-align: center;
-    font-size: 13px;
-    font-weight: bold;
-    margin-bottom: 14px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 14px;
 }
 
 .status-message.error {
-    color: #f87171;
+  color: #f87171;
 }
 
 .status-message.success {
-    color: #4ade80;
+  color: #4ade80;
 }
 
 .app-wrapper {
@@ -252,9 +245,7 @@ header > small {
   justify-content: center;
 }
 
-/* =========================================================
-   COLLAPSIBLE SIDEBAR DASHBOARD LAYOUT
-========================================================= */
+/* COLLAPSIBLE SIDEBAR DASHBOARD LAYOUT */
 .dash-layout {
   min-height: 100vh;
   background-color: #f7f4ec;
@@ -267,15 +258,15 @@ header > small {
 }
 
 .menu-toggle-btn {
-  background-color: #1c1c1c;
+  background-color: transparent;
   color: #d4af37;
-  border: 1px solid #d4af37;
+  border: none;
   border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 20px;
-  line-height: 1;
+  padding: 3px 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .menu-toggle-btn:hover {
@@ -339,15 +330,15 @@ header > small {
   background: transparent;
   background-color: transparent;
   color: #e0b33a;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: none;
   border-radius: 40px;
-  font-size: 15px;
-  font-weight: 700;
   display: inline-flex;
   justify-content: center;
   align-items: center;
+  cursor: pointer;
 }
 
 .sidebar-close-btn:hover,
@@ -428,7 +419,9 @@ header > small {
 }
 
 .dash-main-area {
+  flex: 1;
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -466,52 +459,12 @@ header > small {
   max-height: 68vh;
 }
 
-.dash-main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* Header row inside dash-box (e.g. Recent Appointment Requests + View All) */
-.dash-box-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.dash-box-header-row h3 {
-  margin: 0;
-}
-
-.btn-view-all {
-  background-color: #111111;
-  color: #d4af37;
-  border: 1px solid #d4af37;
-  padding: 6px 14px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-view-all:hover {
-  background-color: #d4af37;
-  color: #111111;
-}
-
-/* Expanded table view when clicking sidebar tabs */
-.table-scroll-expanded {
-  max-height: 68vh;
-}
-
 /* Full-screen layout para sa Dashboard */
 .dash-wrapper {
   width: 100%;
-  min-height: 100%;
-  background: #f5f5f5;
-  color: #111;
+  min-height: 100vh;
+  background: #f7f4ec;
+  color: #111111;
 }
 
 .dash-header {
@@ -531,15 +484,23 @@ header > small {
 
 .dash-header h2 {
   margin: 0;
-  font-size: 18px;
-  color: rgb(232, 188, 46);
+  font-size: 20px;
+  color: #d4af37;
 }
 
 .dash-search {
-  padding: 8px 12px;
-  width: 280px;
-  border: 1px solid rgb(232, 188, 46);
-  border-radius: 4px;
+  padding: 10px 18px;
+  width: 420px;
+  max-width: 100%;
+  border: 2px solid #d4af37;
+  border-radius: 25px;
+  background: #ffffff;
+  color: #111111;
+  outline: none;
+}
+
+.dash-search::placeholder {
+  color: #666666;
 }
 
 .dash-actions {
@@ -548,13 +509,23 @@ header > small {
   align-items: center;
 }
 
-.dash-actions button {
-  padding: 8px 12px;
-  border: 1px solid rgb(232, 188, 46);
+.dash-actions button:not(.menu-toggle-btn) {
+  padding: 10px 18px;
+  border: none;
   background: transparent;
   color: #fff;
-  border-radius: 4px;
+  border-radius: 25px;
   cursor: pointer;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+.dash-actions button:not(.menu-toggle-btn):hover,
+.dash-actions button:not(.menu-toggle-btn):active,
+.dash-actions button:not(.menu-toggle-btn):focus {
+  background: #d4af37;
+  color: #111;
+  outline: none;
 }
 
 /* Dashboard Section Title */
@@ -582,28 +553,34 @@ header > small {
 .notif-menu {
   position: absolute;
   right: 0;
-  top: 40px;
-  width: 280px;
-  background: #fff;
-  color: #111;
-  border: 1px solid rgb(232, 188, 46);
-  padding: 10px;
+  top: 45px;
+  width: 300px;
+  background: #ffffff;
+  color: #111111;
+  border: 2px solid #d4af37;
+  border-radius: 8px;
+  padding: 12px;
   z-index: 10;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
 }
 
 .notif-menu p {
-  font-size: 12px;
-  border-bottom: 1px solid #eee;
-  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #e5e0d0;
+  padding: 8px 0;
   margin: 0;
 }
 
 .notif-menu button {
-  margin-top: 8px;
-  background: rgb(232, 188, 46);
+  margin-top: 10px;
+  background: #d4af37;
   color: #111;
   border: none;
+  border-radius: 6px;
+  padding: 8px;
+  font-weight: bold;
   width: 100%;
+  cursor: pointer;
 }
 
 .dash-content {
@@ -621,37 +598,23 @@ header > small {
   margin-bottom: 20px;
 }
 
-.summary-card {
-  background: #fff;
-  border-left: 4px solid rgb(232, 188, 46);
-  padding: 14px;
-  border-radius: 4px;
-  text-align: center;
-}
-
-.summary-card span {
-  font-size: 12px;
-  color: #666;
-}
-
-.summary-card h3 {
-  margin: 5px 0 0;
-  font-size: 24px;
-}
-
 .dash-box {
-  background: #fff;
-  padding: 18px;
-  border-radius: 4px;
+  background: #ffffff;
+  padding: 22px;
+  border-radius: 10px;
   margin-bottom: 18px;
-  border: 1px solid #ddd;
+  border: 2px solid #d4af37;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 .dash-box h3 {
-  margin: 0 0 12px;
-  font-size: 16px;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 8px;
+  margin: 0 0 14px;
+  font-size: 18px;
+  color: #111111;
+  border-left: none;
+  padding-left: 0;
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .inline-form {
@@ -707,6 +670,31 @@ header > small {
   font-size: 14px;
 }
 
+.simple-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.simple-table th,
+.simple-table td {
+  border-bottom: 1px solid #ece7d8;
+  padding: 12px 10px;
+  text-align: left;
+  background: #ffffff;
+}
+
+.simple-table th {
+  background: #ffffff;
+  color: #d4af37;
+  font-weight: bold;
+  border-bottom: 2px solid #d4af37;
+}
+
+.simple-table tbody tr:hover {
+  background: #fbf8ef;
+}
+
 .simple-table th:nth-child(2),
 .simple-table td:nth-child(2) {
   text-align: center !important;
@@ -730,202 +718,6 @@ header > small {
   .summary-row {
     grid-template-columns: repeat(2, 1fr);
   }
-}
-
-.dash-search {
-  padding: 10px 18px;
-  width: 420px;
-  max-width: 100%;
-  border: 2px solid rgb(232, 188, 46);
-  border-radius: 25px;
-  outline: none;
-}
-
-.dash-actions button {
-  padding: 8px 14px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: 0.2s;
-}
-
-.dash-actions button {
-  padding: 10px 18px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  border-radius: 25px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: 0.2s;
-}
-
-.dash-actions button:hover,
-.dash-actions button:active,
-.dash-actions button:focus {
-  background: #d4af37;
-  color: #111;
-  outline: none;
-}
-
-/* Full-screen layout para sa Dashboard */
-.dash-wrapper {
-  width: 100%;
-  min-height: 100vh;
-  background: #f7f4ec;
-  color: #111111;
-}
-
-.dash-header {
-  background: #000000;
-  color: #fff;
-  border-bottom: 3px solid #d4af37;
-  padding: 15px 25px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  flex-wrap: wrap;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.dash-header h2 {
-  margin: 0;
-  font-size: 20px;
-  color: #d4af37;
-}
-
-.dash-search {
-  padding: 10px 18px;
-  width: 420px;
-  max-width: 100%;
-  border: 2px solid #d4af37;
-  border-radius: 25px;
-  background: #ffffff;
-  color: #111111;
-  outline: none;
-}
-
-.dash-search::placeholder {
-  color: #666666;
-}
-
-.dash-actions {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.dash-actions button {
-  padding: 10px 18px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  border-radius: 25px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: 0.2s;
-}
-
-.dash-actions button:hover,
-.dash-actions button:active,
-.dash-actions button:focus {
-  background: #d4af37;
-  color: #111;
-  outline: none;
-}
-
-.notif-box {
-  position: relative;
-}
-
-.notif-menu {
-  position: absolute;
-  right: 0;
-  top: 45px;
-  width: 300px;
-  background: #ffffff;
-  color: #111111;
-  border: 2px solid #d4af37;
-  border-radius: 8px;
-  padding: 12px;
-  z-index: 10;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-}
-
-.notif-menu p {
-  font-size: 13px;
-  border-bottom: 1px solid #e5e0d0;
-  padding: 8px 0;
-  margin: 0;
-}
-
-.notif-menu button {
-  margin-top: 10px;
-  background: #d4af37;
-  color: #111;
-  border: none;
-  border-radius: 6px;
-  padding: 8px;
-  font-weight: bold;
-  width: 100%;
-  cursor: pointer;
-}
-
-.dash-content {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 24px 30px 40px;
-}
-
-.dash-box {
-  background: #ffffff;
-  padding: 22px;
-  border-radius: 10px;
-  margin-bottom: 18px;
-  border: 2px solid #d4af37;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-}
-
-.dash-box h3 {
-  margin: 0 0 14px;
-  font-size: 18px;
-  color: #111111;
-  border-left: none;
-  padding-left: 0;
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.simple-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.simple-table th,
-.simple-table td {
-  border-bottom: 1px solid #ece7d8;
-  padding: 12px 10px;
-  text-align: left;
-  background: #ffffff;
-}
-
-.simple-table th {
-  background: #ffffff;
-  color:  #d4af37;
-  font-weight: bold;
-  border-bottom: 2px solid #d4af37;
-}
-
-.simple-table tbody tr:hover {
-  background: #fbf8ef;
 }
 
 .table-scroll {
@@ -1176,15 +968,6 @@ header > small {
   }
 }
 
-.bmi-preview-bar {
-  margin-top: 10px;
-  padding: 10px 14px;
-  border: 1px solid #d4af37;
-  border-radius: 8px;
-  background-color: #fffdf7;
-  font-size: 14px;
-}
-
 /* Live BMI Calculator Bar & Remarks Badges */
 .bmi-preview-bar {
   margin-top: 10px;
@@ -1213,7 +996,6 @@ header > small {
 .bmi-underweight {
   background-color: #e3f2fd;
   color: #0d47a1;
-
 }
 
 .bmi-overweight {
@@ -1242,6 +1024,17 @@ header > small {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  text-align: center;
+}
+
+.summary-card span {
+  font-size: 12px;
+  color: #666666;
+}
+
+.summary-card h3 {
+  margin: 5px 0 0;
+  font-size: 24px;
 }
 
 .summary-value {
@@ -1249,6 +1042,20 @@ header > small {
   text-align: center;
   font-size: 20px;
   padding: 14px 16px;
+}
+
+/* Trainer Summary Card Label Text Colors Only */
+.summary-grid .summary-card:nth-child(1) span,
+.summary-grid .summary-card:nth-child(3) span,
+.summary-grid .summary-card:nth-child(4) span,
+.summary-grid .summary-card:nth-child(5) span {
+  color: #16a34a;
+  font-weight: 700;
+}
+
+.summary-grid .summary-card:nth-child(2) span {
+  color: #d97706;
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {
@@ -1483,6 +1290,8 @@ header > small {
   margin-bottom: 6px;
   border-bottom: 1px solid #d4af37;
   font-size: 13px;
+  text-align: center;
+  color: #111111;
 }
 
 .client-notif-list {
@@ -1495,6 +1304,18 @@ header > small {
   border-bottom: 1px solid #ece7d8;
   cursor: pointer;
   text-align: left;
+}
+
+/* Clean alignment for Trainer & Client Notification Dropdown */
+.client-notif-item p {
+  border-bottom: none !important;
+  padding: 2px 0 0 0 !important;
+  font-size: 13px;
+  color: #111111;
+}
+
+.notif-menu button + button {
+  margin-top: 6px;
 }
 
 .client-notif-item:hover {

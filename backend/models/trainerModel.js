@@ -18,10 +18,10 @@ export const updatePassword = async (userId, hashedPassword) => {
     return result.affectedRows;
 };
 
-// 3.6.1 Get notifications
+// 3.6.1 Get notifications (aligned with exact columns: title & created_at)
 export const getNotificationsByUserId = async (userId) => {
     const [rows] = await pool.query(
-        'SELECT notification_id AS id, notification_type AS type, message AS text, notification_date AS date, is_read AS `read` FROM notifications WHERE user_id = ? ORDER BY notification_date DESC',
+        'SELECT notification_id AS id, title AS type, message AS text, created_at AS date, is_read AS `read` FROM notifications WHERE user_id = ? ORDER BY created_at DESC',
         [userId]
     );
     return rows;
@@ -64,13 +64,13 @@ export const getAppointmentsByUserId = async (userId) => {
 // Kunin ang trainer_id at client_id ng isang appointment bago i-accept
 export const getAppointmentDetails = async (appointmentId) => {
     const [rows] = await pool.query(
-        'SELECT appointment_id, trainer_id, client_id, appointment_status FROM appointments WHERE appointment_id = ?',
+        'SELECT appointment_id, trainer_id, client_id, availability_id, appointment_status FROM appointments WHERE appointment_id = ?',
         [appointmentId]
     );
     return rows[0] || null;
 };
 
-// Accept or Reject appointment request + save rejection_reason & notify client
+// Accept or Reject appointment request + sync slot_status + save rejection_reason & notify client
 export const updateAppointmentStatus = async (appointmentId, status, rejectionReason = null) => {
     const [result] = await pool.query(
         'UPDATE appointments SET appointment_status = ?, rejection_reason = ? WHERE appointment_id = ?',
@@ -78,23 +78,35 @@ export const updateAppointmentStatus = async (appointmentId, status, rejectionRe
     );
 
     const [rows] = await pool.query(
-        `SELECT c.user_id, a.appointment_date
+        `SELECT c.user_id, a.appointment_date, a.availability_id, t.full_name AS trainer_name
          FROM appointments a 
          JOIN clients c ON a.client_id = c.client_id 
+         JOIN trainers t ON a.trainer_id = t.trainer_id
          WHERE a.appointment_id = ?`,
         [appointmentId]
     );
 
     if (rows.length > 0) {
-        const clientUserId = rows[0].user_id;
-        const dateStr = new Date(rows[0].appointment_date).toISOString().split('T')[0];
+        const { user_id: clientUserId, appointment_date, availability_id, trainer_name } = rows[0];
+
+        // Keep 'Booked' if Accepted, revert to 'Available' if Rejected
+        if (availability_id) {
+            const newSlotStatus = status === 'Accepted' ? 'Booked' : 'Available';
+            await pool.query(
+                'UPDATE trainer_availability SET slot_status = ? WHERE availability_id = ?',
+                [newSlotStatus, availability_id]
+            );
+        }
+
+        const dateStr = new Date(appointment_date).toISOString().split('T')[0];
+        const title = status === 'Accepted' ? 'Appointment Accepted' : 'Appointment Rejected';
         const msg = status === 'Accepted'
-            ? `Your appointment on ${dateStr} has been Accepted.`
-            : `Your appointment on ${dateStr} was Rejected. Reason: ${rejectionReason}`;
+            ? `Your appointment with ${trainer_name} on ${dateStr} has been Accepted.`
+            : `Your appointment with ${trainer_name} on ${dateStr} was Rejected. Reason: ${rejectionReason}`;
 
         await pool.query(
-            'INSERT INTO notifications (user_id, notification_type, message, is_read) VALUES (?, ?, ?, 0)',
-            [clientUserId, 'Appointment', msg]
+            'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
+            [clientUserId, title, msg]
         );
     }
 
@@ -251,7 +263,7 @@ export const createFitnessProgress = async (userId, { client_id, height_cm, weig
     if (clients.length > 0) {
         const clientUserId = clients[0].user_id;
         await pool.query(
-            'INSERT INTO notifications (user_id, notification_type, message, is_read) VALUES (?, ?, ?, 0)',
+            'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
             [
                 clientUserId,
                 'Fitness Progress',

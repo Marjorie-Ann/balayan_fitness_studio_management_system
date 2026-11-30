@@ -36,7 +36,7 @@ const getBmiRemarksFromValue = (bmiVal) => {
   return "Obese";
 };
 
-const DashboardPage = ({ trainer, onLogout }) => {
+const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   // Active Sidebar Tab: 'overview' | 'appointments' | 'availability' | 'progress'
   const [activeTab, setActiveTab] = useState("overview");
   // Collapsible Right Sidebar state
@@ -71,8 +71,10 @@ const DashboardPage = ({ trainer, onLogout }) => {
   const now = new Date();
   const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
-  const trainerName = trainer?.full_name || trainer?.username || "Trainer";
-  const userId = trainer?.user_id;
+  // Hugutin ang actual trainer object kahit naka-wrap sa .trainer, .user, o .data
+  const resolvedTrainer = trainer?.trainer || trainer?.user || trainer?.data || trainer;
+  const trainerName = resolvedTrainer?.full_name || resolvedTrainer?.username || "Trainer";
+  const userId = resolvedTrainer?.user_id || resolvedTrainer?.id;
 
   useEffect(() => {
     if (!userId) return;
@@ -100,10 +102,16 @@ const DashboardPage = ({ trainer, onLogout }) => {
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
           setTrainersList(data);
-          const current = data.find((t) => t.user_id === userId && Number(t.active_clients) < 35);
+          const current = data.find(
+            (t) => Number(t.user_id) === Number(userId) && Number(t.active_clients) < 35
+          );
           const firstAvailable = data.find((t) => Number(t.active_clients) < 35);
           setSelectedTrainerId(
-            current ? current.trainer_id : firstAvailable ? firstAvailable.trainer_id : data[0].trainer_id
+            current
+              ? current.trainer_id
+              : firstAvailable
+              ? firstAvailable.trainer_id
+              : data[0].trainer_id
           );
         }
       });
@@ -156,7 +164,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  // Summary Counts (Date-based appointments, walang time filter)
+  // Summary Counts
   const pendingCount = appointments.filter(
     (app) => app.appointment_status === "Pending"
   ).length;
@@ -193,8 +201,8 @@ const DashboardPage = ({ trainer, onLogout }) => {
   const filteredNotifications = notifications.filter((n) => {
     const keyword = searchQuery.toLowerCase();
     return (
-      n.text.toLowerCase().includes(keyword) ||
-      n.type.toLowerCase().includes(keyword)
+      (n.text || "").toLowerCase().includes(keyword) ||
+      (n.type || "").toLowerCase().includes(keyword)
     );
   });
 
@@ -374,7 +382,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
     }
   };
 
-  // Reusable Appointment Requests Table (Date muna bago Membership Type)
+  // Reusable Appointment Requests Table
   const renderAppointmentsTable = (rows, isExpanded = false) => (
     <div className={`table-scroll ${isExpanded ? "table-scroll-expanded" : ""}`}>
       <table className="simple-table">
@@ -441,7 +449,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
     </div>
   );
 
-  // Reusable Trainer Availability Section (Form + Table)
+  // Reusable Trainer Availability Section
   const renderAvailabilitySection = (rows, isExpanded = false) => (
     <>
       <form className="avail-form" onSubmit={handleAddAvailability}>
@@ -713,7 +721,16 @@ const DashboardPage = ({ trainer, onLogout }) => {
             onClick={() => setIsSidebarOpen(false)}
             aria-label="Close sidebar"
           >
-            ✕
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={2}
+              stroke="currentColor"
+              style={{ width: "16px", height: "16px", display: "block" }}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
@@ -754,7 +771,17 @@ const DashboardPage = ({ trainer, onLogout }) => {
           </button>
         </nav>
 
-        <div className="sidebar-footer">
+        <div className="sidebar-footer client-sidebar-footer">
+          <button
+            type="button"
+            className="btn-gold client-sidebar-pass-btn"
+            onClick={() => {
+              setIsSidebarOpen(false);
+              if (onGoToChangePassword) onGoToChangePassword();
+            }}
+          >
+            Change Password
+          </button>
           <button type="button" className="sidebar-logout" onClick={onLogout}>
             Log Out
           </button>
@@ -765,7 +792,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
       <div className="dash-main-area">
         <header className="dash-header">
           <div className="dash-header-left">
-            <h2>Welcome, {trainerName}</h2>
+            <h2>BALAYAN FITNESS STUDIO</h2>
           </div>
 
           <input
@@ -778,24 +805,61 @@ const DashboardPage = ({ trainer, onLogout }) => {
 
           <div className="dash-actions">
             <div className="notif-box">
-              <button onClick={() => setShowNotif(!showNotif)}>
-                Notifications ({unreadCount})
+              <button
+                type="button"
+                className="client-notif-btn"
+                onClick={() => setShowNotif(!showNotif)}
+              >
+                Notifications
+                {unreadCount > 0 && (
+                  <span className="sidebar-badge">{unreadCount}</span>
+                )}
               </button>
+
               {showNotif && (
                 <div className="notif-menu">
-                  {filteredNotifications.length === 0 ? (
-                    <p>No notifications found</p>
-                  ) : (
-                    filteredNotifications.map((n) => (
-                      <p key={n.id} className={n.read ? "notif-read" : "notif-unread"}>
-                        <strong>[{n.type}]</strong> {n.text}
-                      </p>
-                    ))
-                  )}
+                  <div className="client-notif-header">
+                    <strong>Notifications ({unreadCount} unread)</strong>
+                  </div>
+
+                  <div className="client-notif-list">
+                    {filteredNotifications.length === 0 ? (
+                      <p className="table-empty">No notifications found</p>
+                    ) : (
+                      filteredNotifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`client-notif-item ${
+                            n.read ? "notif-read" : "notif-unread"
+                          }`}
+                          onClick={markAllAsRead}
+                        >
+                          <div className="client-notif-top">
+                            <strong>{n.type}</strong>
+                            <small>
+                              {n.date
+                                ? new Date(n.date).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  })
+                                : ""}
+                            </small>
+                          </div>
+                          <p>{n.text}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
 
                   {unreadCount > 0 && (
-                    <button onClick={markAllAsRead}>Mark all as read</button>
+                    <button type="button" onClick={markAllAsRead}>
+                      Mark all as read
+                    </button>
                   )}
+                  <button type="button" onClick={() => setShowNotif(false)}>
+                    Close
+                  </button>
                 </div>
               )}
             </div>
@@ -806,7 +870,16 @@ const DashboardPage = ({ trainer, onLogout }) => {
               onClick={() => setIsSidebarOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
             >
-              ☰
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+                stroke="currentColor"
+                style={{ width: "22px", height: "22px", display: "block" }}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+              </svg>
             </button>
           </div>
         </header>
@@ -816,7 +889,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
           {activeTab === "overview" && (
             <>
               <div className="dash-page-header">
-                <h2>Dashboard</h2>
+                <h2>Welcome, {trainerName}</h2>
                 <p>Overview of your clients, appointments, schedules, and memberships</p>
               </div>
 
@@ -894,7 +967,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
                 {renderAvailabilitySection(filteredAvailability, false)}
               </div>
 
-              {/* 3. Client Fitness Progress & BMI Calculator Overview */}
+              {/* 3. Client Fitness Progress Overview */}
               <div className="dash-box dash-box-spaced">
                 <div className="dash-box-header-row">
                   <h3>Client Fitness Progress</h3>
@@ -917,7 +990,7 @@ const DashboardPage = ({ trainer, onLogout }) => {
             <>
               <div className="dash-page-header">
                 <h2>Appointment Requests</h2>
-                <p>Manage and review all client appointment requests and memberships</p>
+                <p>Review, accept, or reject client training session requests</p>
               </div>
 
               <div className="dash-box dash-box-expanded">

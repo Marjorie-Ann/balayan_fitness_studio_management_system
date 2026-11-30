@@ -209,7 +209,7 @@ const ChangePassword = ({ onBackToSignIn, currentUser }) => {
         <div>
           <button type="submit">Save Password</button>
           <button type="button" onClick={() => onBackToSignIn("")}>
-            Back to Sign In
+            {currentUser ? "Back" : "Back to Sign In"}
           </button>
         </div>
       </form>
