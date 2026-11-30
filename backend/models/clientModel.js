@@ -79,11 +79,57 @@ export const checkDuplicateAppointment = async (clientId, availabilityId) => {
     return rows;
 };
 
+// Helper function para i-format ang 24-hour time (hal. "08:00:00") sa "8:00 am"
+const formatTime12Hour = (timeStr) => {
+    if (!timeStr) return '';
+    const [hoursStr, minutesStr] = String(timeStr).split(':');
+    let hours = parseInt(hoursStr, 10);
+    const minutes = minutesStr || '00';
+    const period = hours >= 12 ? 'pm' : 'am';
+    hours = hours % 12 || 12;
+    return `${hours}:${minutes} ${period}`;
+};
+
 export const insertAppointment = async (data) => {
     const [result] = await pool.query(
         "INSERT INTO appointments (client_id, trainer_id, availability_id, appointment_date, start_time, end_time, appointment_status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')",
         [data.client_id, data.trainer_id, data.availability_id, data.appointment_date, data.start_time, data.end_time]
     );
+
+    // 1. Gawing 'Booked' agad ang slot sa trainer_availability
+    if (data.availability_id) {
+        await pool.query(
+            "UPDATE trainer_availability SET slot_status = 'Booked' WHERE availability_id = ?",
+            [data.availability_id]
+        );
+    }
+
+    // 2. Mag-send ng notification sa napiling Trainer (columns: user_id, title, message, is_read)
+    const [trainerRows] = await pool.query(
+        "SELECT user_id FROM trainers WHERE trainer_id = ?",
+        [data.trainer_id]
+    );
+    const [clientRows] = await pool.query(
+        "SELECT full_name FROM clients WHERE client_id = ?",
+        [data.client_id]
+    );
+
+    if (trainerRows.length > 0 && trainerRows[0].user_id) {
+        const trainerUserId = trainerRows[0].user_id;
+        const clientName = clientRows.length > 0 ? clientRows[0].full_name : 'A client';
+        const dateObj = new Date(data.appointment_date);
+        const dateStr = !isNaN(dateObj) ? dateObj.toISOString().split('T')[0] : String(data.appointment_date);
+        
+        const formattedStart = formatTime12Hour(data.start_time);
+        const formattedEnd = formatTime12Hour(data.end_time);
+        const msg = `${clientName} requested an appointment on ${dateStr} (${formattedStart} - ${formattedEnd}).`;
+
+        await pool.query(
+            "INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)",
+            [trainerUserId, 'New Appointment Request', msg]
+        );
+    }
+
     return result.insertId;
 };
 
