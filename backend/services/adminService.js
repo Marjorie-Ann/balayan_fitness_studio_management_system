@@ -187,6 +187,13 @@ export const createMembership = async (membershipData) => {
         throw new ValidationError("Client not found.", 404);
     }
 
+    if (client.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot assign a membership because ${client.full_name}'s account is inactive.`,
+            403
+        );
+    }
+
     const status = computeMembershipStatus(start_date, expiration_date);
 
     const membershipId = await adminModel.createMembership({
@@ -199,7 +206,6 @@ export const createMembership = async (membershipData) => {
 
     return await adminModel.findMembershipById(membershipId);
 };
-
 // 1.3.2 Get All Memberships (syncs statuses first)
 export const getAllMemberships = async () => {
     await adminModel.syncMembershipStatuses();
@@ -211,6 +217,13 @@ export const updateMembership = async (membershipId, updateData) => {
     const existing = await adminModel.findMembershipById(membershipId);
     if (!existing) {
         throw new ValidationError("Membership record not found.", 404);
+    }
+
+    if (existing.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot edit membership because ${existing.full_name}'s account is inactive.`,
+            403
+        );
     }
 
     const toDateStr = (val) => {
@@ -307,6 +320,13 @@ export const recordCashPayment = async (paymentData) => {
         throw new ValidationError("Selected client does not exist.", 404);
     }
 
+    if (client.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot record payment because ${client.full_name}'s account is inactive.`,
+            403
+        );
+    }
+
     // Verify membership exists if membership_id is provided
     if (membership_id) {
         const membership = await adminModel.findMembershipById(membership_id);
@@ -359,6 +379,12 @@ export const confirmCashPayment = async (paymentId) => {
     if (!existing) {
         throw new ValidationError("Payment record not found.", 404);
     }
+    if (existing.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot confirm payment because ${existing.full_name}'s account is inactive.`,
+            403
+        );
+    }
     if (existing.payment_status === "Paid") {
         throw new ValidationError("Payment is already marked as Paid.", 400);
     }
@@ -384,6 +410,12 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     if (!existing) {
         throw new ValidationError("Payment record not found.", 404);
     }
+    if (existing.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot edit payment because ${existing.full_name}'s account is inactive.`,
+            403
+        );
+    }
 
     const { client_id, membership_id, amount, cash_received } = paymentData;
 
@@ -399,6 +431,12 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     const client = await adminModel.findClientById(client_id);
     if (!client) {
         throw new ValidationError("Selected client does not exist.", 404);
+    }
+    if (client.account_status === "Inactive") {
+        throw new ValidationError(
+            `Cannot assign payment because ${client.full_name}'s account is inactive.`,
+            403
+        );
     }
 
     if (membership_id) {
@@ -421,7 +459,10 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     }
 
     const isConfirmed = cash_received === true || cash_received === "true" || cash_received === 1;
-    const payment_status = isConfirmed ? "Paid" : "Pending";
+    if (!isConfirmed) {
+        throw new ValidationError("Please confirm that cash has been received before saving the payment.", 400);
+    }
+    const payment_status = "Paid";
 
     await adminModel.updatePaymentById(paymentId, {
         client_id,
@@ -451,7 +492,7 @@ export const scanQrAttendance = async (qrCodeInput) => {
         throw new ValidationError("Invalid QR code. No client account found.", 404);
     }
 
-    if (client.account_status !== "Active") {
+    if (String(client.account_status || "Active").trim().toLowerCase() !== "active") {
         throw new ValidationError(`Access denied. ${client.full_name}'s account is inactive.`, 403);
     }
 
@@ -519,7 +560,7 @@ export const adminLogin = async ({ username, password }) => {
     if (!ok) {
         throw new ValidationError("Invalid username or password.", 401);
     }
-    if (user.account_status !== "Active") {
+    if (String(user.account_status || "Active").trim().toLowerCase() !== "active") {
         throw new ValidationError("Account is inactive.", 403);
     }
     return { user_id: user.user_id, username: user.username, role: user.role };

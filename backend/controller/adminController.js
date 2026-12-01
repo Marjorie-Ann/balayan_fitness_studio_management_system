@@ -43,7 +43,7 @@ export const getAllClients = async (req, res) => {
 
 export const getClientQr = async (req, res) => {
     try {
-        const data = await adminService.getClientQr(req.params.clientId);
+        const data = await adminService.getClientQr(req.params.id);
         return res.status(200).json({ success: true, data });
     } catch (err) {
         return handleError(res, err);
@@ -80,7 +80,7 @@ export const getAllUsers = async (req, res) => {
 
 export const deleteUserAccount = async (req, res) => {
     try {
-        const data = await adminService.deleteUserAccount(req.params.userId);
+        const data = await adminService.deleteUserAccount(req.params.id);
         return res.status(200).json({ success: true, message: "User account deleted.", data });
     } catch (err) {
         return handleError(res, err);
@@ -108,7 +108,7 @@ export const getAllMemberships = async (req, res) => {
 
 export const updateMembership = async (req, res) => {
     try {
-        const data = await adminService.updateMembership(req.params.membershipId, req.body);
+        const data = await adminService.updateMembership(req.params.id, req.body);
         return res.status(200).json({ success: true, message: "Membership updated.", data });
     } catch (err) {
         return handleError(res, err);
@@ -136,7 +136,7 @@ export const getAllPayments = async (req, res) => {
 
 export const confirmCashPayment = async (req, res) => {
     try {
-        const data = await adminService.confirmCashPayment(req.params.paymentId);
+        const data = await adminService.confirmCashPayment(req.params.id);
         return res.status(200).json({ success: true, message: "Cash payment confirmed.", data });
     } catch (err) {
         return handleError(res, err);
@@ -145,7 +145,7 @@ export const confirmCashPayment = async (req, res) => {
 
 export const updateCashPayment = async (req, res) => {
     try {
-        const data = await adminService.updateCashPayment(req.params.paymentId, req.body);
+        const data = await adminService.updateCashPayment(req.params.id, req.body);
         return res.status(200).json({ success: true, message: "Payment updated.", data });
     } catch (err) {
         return handleError(res, err);
