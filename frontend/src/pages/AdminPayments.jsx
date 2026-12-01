@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import SearchableClientSelect from "../components/SearchableClientSelect";
+
+const API_BASE_URL = "https://gary-medieval-buses-towers.trycloudflare.com";
 
 const PLAN_PRICES = {
   Weekly: 300,
@@ -21,9 +24,9 @@ export default function AdminPayments() {
   const loadData = async () => {
     try {
       const [cRes, mRes, pRes] = await Promise.all([
-        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/clients"),
-        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships"),
-        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments"),
+        fetch(`${API_BASE_URL}/admin/clients`),
+        fetch(`${API_BASE_URL}/admin/memberships`),
+        fetch(`${API_BASE_URL}/admin/payments`),
       ]);
       const cData = await cRes.json();
       const mData = await mRes.json();
@@ -94,6 +97,14 @@ export default function AdminPayments() {
   };
 
   const handleEditPayment = (p) => {
+    if (p.account_status === "Inactive") {
+      setMessage({
+        type: "error",
+        text: `Cannot edit payment because ${p.full_name || p.client_name}'s account is inactive.`,
+      });
+      return;
+    }
+
     setMessage({ type: "", text: "" });
     setEditingPayment(p);
     setForm({
@@ -119,6 +130,11 @@ export default function AdminPayments() {
     e.preventDefault();
     setMessage({ type: "", text: "" });
 
+    if (!form.client_id) {
+      setMessage({ type: "error", text: "Please select a client first." });
+      return;
+    }
+
     if (!form.membership_id) {
       setMessage({ type: "error", text: "Please select an unpaid membership plan for this client." });
       return;
@@ -130,11 +146,16 @@ export default function AdminPayments() {
       return;
     }
 
+    if (!form.cash_received) {
+      setMessage({ type: "error", text: "Please check 'Cash Received (Paid)' before recording the payment." });
+      return;
+    }
+
     try {
       const isEditing = !!editingPayment;
       const url = isEditing
-        ? `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments/${editingPayment.payment_id}`
-        : "[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments";
+        ? `${API_BASE_URL}/admin/payments/${editingPayment.payment_id}`
+        : `${API_BASE_URL}/admin/payments`;
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -180,14 +201,17 @@ export default function AdminPayments() {
   };
 
   const handleConfirmPaid = async (paymentId) => {
+    setMessage({ type: "", text: "" });
     try {
-      const res = await fetch(`[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments/${paymentId}/confirm`, { method: "PATCH" });
+      const res = await fetch(`${API_BASE_URL}/admin/payments/${paymentId}/confirm`, {
+        method: "PATCH",
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      if (!res.ok) throw new Error(data.message || "Failed to confirm payment.");
       if (editingPayment?.payment_id === paymentId) {
         cancelEdit();
       }
-      setMessage({ type: "success", text: data.message });
+      setMessage({ type: "success", text: data.message || "Payment confirmed as Paid." });
       loadData();
     } catch (err) {
       setMessage({ type: "error", text: err.message });
@@ -219,42 +243,49 @@ export default function AdminPayments() {
     win.print();
   };
 
-  const filteredPayments = payments.filter((p) => {
-    const statusStr = String(p.payment_status || "");
-    if (statusFilter && statusStr.toLowerCase() !== statusFilter.toLowerCase()) {
-      return false;
-    }
+  const filteredPayments = payments
+    .filter((p) => {
+      const statusStr = String(p.payment_status || "");
+      if (statusFilter && statusStr.toLowerCase() !== statusFilter.toLowerCase()) {
+        return false;
+      }
 
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
 
-    const dateObj = p.payment_date ? new Date(p.payment_date) : null;
-    const formattedDate = dateObj && !isNaN(dateObj) ? dateObj.toLocaleDateString() : "";
-    const isoDate = p.payment_date ? String(p.payment_date).slice(0, 10) : "";
-    const numAmt = Number(p.amount || 0);
+      const dateObj = p.payment_date ? new Date(p.payment_date) : null;
+      const formattedDate = dateObj && !isNaN(dateObj) ? dateObj.toLocaleDateString() : "";
+      const isoDate = p.payment_date ? String(p.payment_date).slice(0, 10) : "";
+      const numAmt = Number(p.amount || 0);
 
-    const searchableText = [
-      p.transaction_id,
-      p.full_name,
-      p.client_name,
-      p.membership_type || "",
-      String(p.amount ?? ""),
-      numAmt.toFixed(2),
-      `₱${numAmt.toFixed(2)}`,
-      statusStr,
-      formattedDate,
-      isoDate,
-    ]
-      .filter((v) => v !== null && v !== undefined)
-      .join(" ")
-      .toLowerCase();
+      const searchableText = [
+        p.transaction_id,
+        p.full_name,
+        p.client_name,
+        p.account_status,
+        p.membership_type || "",
+        String(p.amount ?? ""),
+        numAmt.toFixed(2),
+        `₱${numAmt.toFixed(2)}`,
+        statusStr,
+        formattedDate,
+        isoDate,
+      ]
+        .filter((v) => v !== null && v !== undefined)
+        .join(" ")
+        .toLowerCase();
 
-    return searchableText.includes(q);
-  });
+      return searchableText.includes(q);
+    })
+    .sort((a, b) => {
+      const aInactive = String(a.account_status || "").trim().toLowerCase() === "inactive" ? 1 : 0;
+      const bInactive = String(b.account_status || "").trim().toLowerCase() === "inactive" ? 1 : 0;
+      return aInactive - bInactive;
+    });
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontSize: "24px" }}>Cash Payment Management</h1>
+      <h1 style={{ marginTop: 0, fontSize: "24px", color: "#18181b" }}>Cash Payment Management</h1>
 
       {message.text && (
         <div style={{
@@ -271,10 +302,10 @@ export default function AdminPayments() {
         ref={formCardRef}
         style={{
           ...cardStyle,
-          border: editingPayment ? "2px solid #2563eb" : "1px solid transparent",
+          border: editingPayment ? "2px solid #b48817" : "1px solid #e4e0d5",
         }}
       >
-        <h3 style={{ marginTop: 0 }}>
+        <h3 style={{ marginTop: 0, color: "#18181b" }}>
           {editingPayment
             ? `Edit Payment (${editingPayment.transaction_id})`
             : "Record Cash Payment"}
@@ -282,23 +313,17 @@ export default function AdminPayments() {
         <form onSubmit={handleRecord} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", alignItems: "end" }}>
           <div>
             <label style={labelStyle}>Client</label>
-            <select
-              style={{ ...inputStyle, width: "100%" }}
+            <SearchableClientSelect
+              clients={enrolledClients}
               value={String(form.client_id)}
-              onChange={(e) => handleClientChange(e.target.value)}
-              required
-            >
-              <option value="">
-                {enrolledClients.length === 0
+              onChange={(clientId) => handleClientChange(clientId)}
+              placeholder={
+                enrolledClients.length === 0
                   ? "-- No clients with membership yet --"
-                  : "-- Select Client --"}
-              </option>
-              {enrolledClients.map((c) => (
-                <option key={c.client_id} value={String(c.client_id)}>
-                  {c.full_name}
-                </option>
-              ))}
-            </select>
+                  : "-- Select Client --"
+              }
+              showQr={true}
+            />
           </div>
 
           <div>
@@ -347,7 +372,7 @@ export default function AdminPayments() {
             />
           </div>
 
-          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", paddingBottom: "10px" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", paddingBottom: "10px", color: "#27272a" }}>
             <input
               type="checkbox"
               checked={form.cash_received}
@@ -362,10 +387,10 @@ export default function AdminPayments() {
               type="submit"
               style={{
                 ...btnPrimary,
-                opacity: form.client_id && !hasUnpaidPlan ? 0.5 : 1,
-                cursor: form.client_id && !hasUnpaidPlan ? "not-allowed" : "pointer",
+                opacity: (form.client_id && !hasUnpaidPlan) || !form.cash_received ? 0.5 : 1,
+                cursor: (form.client_id && !hasUnpaidPlan) || !form.cash_received ? "not-allowed" : "pointer",
               }}
-              disabled={Boolean(form.client_id && !hasUnpaidPlan)}
+              disabled={Boolean((form.client_id && !hasUnpaidPlan) || !form.cash_received)}
             >
               {editingPayment ? "Update Payment" : "Record Payment"}
             </button>
@@ -377,13 +402,13 @@ export default function AdminPayments() {
           </div>
         </form>
       </div>
-      
+
       {/* Payment History Table */}
       <div style={{ ...cardStyle, marginTop: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "10px", flexWrap: "wrap" }}>
           <div>
-            <h3 style={{ margin: 0 }}>Payment History</h3>
-            <small style={{ color: "#6b7280" }}>
+            <h3 style={{ margin: 0, color: "#18181b" }}>Payment History</h3>
+            <small style={{ color: "#52525b" }}>
               Showing {filteredPayments.length} of {payments.length} records
             </small>
           </div>
@@ -391,8 +416,8 @@ export default function AdminPayments() {
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
             <input
               type="text"
-              style={{ ...inputStyle, width: "260px", background: "#fff", color: "#111827" }}
-              placeholder="Search ID, client, plan, amount, status..."
+              style={{ ...inputStyle, width: "260px", background: "#fff", color: "#18181b" }}
+              placeholder="Search payments..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -400,7 +425,7 @@ export default function AdminPayments() {
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                style={{ padding: "10px 12px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "8px", cursor: "pointer", fontSize: "13px" }}
+                style={{ padding: "10px 12px", background: "#ece8de", color: "#27272a", border: "1px solid #d8d2c5", borderRadius: "8px", cursor: "pointer", fontSize: "13px", fontWeight: "600" }}
               >
                 Clear
               </button>
@@ -420,52 +445,94 @@ export default function AdminPayments() {
         <div style={{ overflowX: "auto" }}>
           <table style={tableStyle}>
             <thead>
-              <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                <th style={thTd}>Transaction ID</th>
-                <th style={thTd}>Client</th>
-                <th style={thTd}>Plan</th>
-                <th style={thTd}>Amount</th>
-                <th style={thTd}>Status</th>
-                <th style={thTd}>Date</th>
-                <th style={thTd}>Actions</th>
+              <tr style={{ background: "#f7f5ef", textAlign: "left", borderBottom: "2px solid #dfd7c2" }}>
+                <th style={{ ...thTd, color: "#785706" }}>Transaction ID</th>
+                <th style={{ ...thTd, color: "#785706" }}>Client</th>
+                <th style={{ ...thTd, color: "#785706" }}>Plan</th>
+                <th style={{ ...thTd, color: "#785706" }}>Amount</th>
+                <th style={{ ...thTd, color: "#785706" }}>Status</th>
+                <th style={{ ...thTd, color: "#785706" }}>Date</th>
+                <th style={{ ...thTd, color: "#785706" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredPayments.map((p) => (
-                <tr
-                  key={p.payment_id}
-                  style={{
-                    borderTop: "1px solid #e5e7eb",
-                    background: editingPayment?.payment_id === p.payment_id ? "#eff6ff" : "transparent",
-                  }}
-                >
-                  <td style={thTd}><code>{p.transaction_id}</code></td>
-                  <td style={thTd}>{p.full_name || p.client_name}</td>
-                  <td style={thTd}>{p.membership_type || "Unlinked"}</td>
-                  <td style={thTd}>₱{Number(p.amount).toFixed(2)}</td>
-                  <td style={thTd}>
-                    <span style={{
-                      padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
-                      background: p.payment_status === "Paid" ? "#dcfce7" : "#fef3c7",
-                      color: p.payment_status === "Paid" ? "#166534" : "#92400e"
-                    }}>
-                      {p.payment_status}
-                    </span>
-                  </td>
-                  <td style={thTd}>{new Date(p.payment_date).toLocaleDateString()}</td>
-                  <td style={thTd}>
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      <button type="button" onClick={() => setSelectedReceipt(p)} style={btnSmallBlue}>Receipt</button>
-                      <button type="button" onClick={() => handleEditPayment(p)} style={btnSmallAmber}>Edit</button>
-                      {p.payment_status === "Pending" && (
-                        <button type="button" onClick={() => handleConfirmPaid(p.payment_id)} style={btnSmallGreen}>Confirm Paid</button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {filteredPayments.map((p) => {
+                const isAccountInactive = String(p.account_status || "").trim().toLowerCase() === "inactive";
+                return (
+                  <tr
+                    key={p.payment_id}
+                    style={{
+                      borderTop: "1px solid #ece8de",
+                      color: "#27272a",
+                      background: isAccountInactive
+                        ? "#f9fafb"
+                        : editingPayment?.payment_id === p.payment_id
+                        ? "#fbf9f3"
+                        : "transparent",
+                      opacity: isAccountInactive ? 0.62 : 1,
+                    }}
+                  >
+                    <td style={thTd}><code style={{ color: "#3f3f46", background: "#f4f3ef", padding: "2px 6px", borderRadius: "4px" }}>{p.transaction_id}</code></td>
+                    <td style={thTd}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <strong style={{ color: "#18181b", fontWeight: isAccountInactive ? "500" : "700" }}>
+                          {p.full_name || p.client_name}
+                        </strong>
+                        {isAccountInactive && (
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              fontSize: "11px",
+                              fontWeight: "600",
+                              background: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td style={thTd}>{p.membership_type || "Unlinked"}</td>
+                    <td style={thTd}>₱{Number(p.amount).toFixed(2)}</td>
+                    <td style={thTd}>
+                      <span style={{
+                        padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
+                        background: p.payment_status === "Paid" ? "#dcfce7" : "#fef3c7",
+                        color: p.payment_status === "Paid" ? "#166534" : "#92400e"
+                      }}>
+                        {p.payment_status}
+                      </span>
+                    </td>
+                    <td style={thTd}>{new Date(p.payment_date).toLocaleDateString()}</td>
+                    <td style={thTd}>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        <button type="button" onClick={() => setSelectedReceipt(p)} style={btnSmallDark}>Receipt</button>
+                        {isAccountInactive ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="Account is inactive"
+                            style={btnDisabled}
+                          >
+                            Locked
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" onClick={() => handleEditPayment(p)} style={btnSmallAmber}>Edit</button>
+                            {p.payment_status === "Pending" && (
+                              <button type="button" onClick={() => handleConfirmPaid(p.payment_id)} style={btnSmallGreen}>Confirm Paid</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredPayments.length === 0 && (
-                <tr><td colSpan="7" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>No payment records found.</td></tr>
+                <tr><td colSpan="7" style={{ ...thTd, textAlign: "center", color: "#52525b" }}>No payment records found.</td></tr>
               )}
             </tbody>
           </table>
@@ -479,7 +546,7 @@ export default function AdminPayments() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.55)",
+            background: "rgba(24, 24, 27, 0.55)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -492,15 +559,17 @@ export default function AdminPayments() {
               background: "#fff",
               padding: "24px",
               borderRadius: "12px",
+              border: "1px solid #e4e0d5",
+              borderTop: "4px solid #d4a72c",
               width: "360px",
               fontFamily: "monospace",
               boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
-              color: "#111827",
+              color: "#18181b",
             }}
           >
-            <div style={{ textAlign: "center", borderBottom: "1px dashed #9ca3af", paddingBottom: "12px", marginBottom: "12px" }}>
-              <h3 style={{ margin: 0, fontSize: "16px" }}>BALAYAN FITNESS STUDIO</h3>
-              <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#4b5563" }}>OFFICIAL CASH RECEIPT</p>
+            <div style={{ textAlign: "center", borderBottom: "1px dashed #a1a1aa", paddingBottom: "12px", marginBottom: "12px" }}>
+              <h3 style={{ margin: 0, fontSize: "16px", color: "#18181b" }}>BALAYAN FITNESS STUDIO</h3>
+              <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#52525b" }}>Official Cash Receipt</p>
             </div>
 
             <div style={{ fontSize: "13px", lineHeight: "1.8" }}>
@@ -511,12 +580,12 @@ export default function AdminPayments() {
               <div><strong>Status:</strong> {selectedReceipt.payment_status}</div>
             </div>
 
-            <div style={{ borderTop: "1px dashed #9ca3af", borderBottom: "1px dashed #9ca3af", padding: "10px 0", margin: "12px 0", display: "flex", justifyContent: "space-between", fontSize: "15px", fontWeight: "bold" }}>
+            <div style={{ borderTop: "1px dashed #a1a1aa", borderBottom: "1px dashed #a1a1aa", padding: "10px 0", margin: "12px 0", display: "flex", justifyContent: "space-between", fontSize: "15px", fontWeight: "bold" }}>
               <span>TOTAL PAID:</span>
               <span>₱{Number(selectedReceipt.amount).toFixed(2)}</span>
             </div>
 
-            <p style={{ textAlign: "center", fontSize: "11px", color: "#6b7280", margin: "8px 0 16px" }}>
+            <p style={{ textAlign: "center", fontSize: "11px", color: "#52525b", margin: "8px 0 16px" }}>
               Thank you for training with Balayan Fitness Studio!
             </p>
 
@@ -535,13 +604,14 @@ export default function AdminPayments() {
   );
 }
 
-const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
-const labelStyle = { display: "block", fontSize: "12px", fontWeight: "600", color: "#374151", marginBottom: "4px" };
-const inputStyle = { padding: "10px", border: "1px solid #d1d5db", borderRadius: "8px", fontSize: "14px" };
-const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const btnCancel = { padding: "10px 16px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const btnSmallBlue = { padding: "5px 10px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
-const btnSmallAmber = { padding: "5px 10px", background: "#d97706", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
-const btnSmallGreen = { padding: "5px 10px", background: "#16a34a", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
+const cardStyle = { background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e4e0d5", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" };
+const labelStyle = { display: "block", fontSize: "12px", fontWeight: "600", color: "#3f3f46", marginBottom: "4px" };
+const inputStyle = { padding: "10px", border: "1px solid #d4cfc3", borderRadius: "8px", fontSize: "14px", color: "#18181b" };
+const btnPrimary = { padding: "10px 16px", background: "#d4a72c", color: "#18181b", border: "1px solid #b88e1d", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const btnCancel = { padding: "10px 16px", background: "#ece8de", color: "#27272a", border: "1px solid #d8d2c5", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const btnSmallDark = { padding: "5px 10px", background: "#1f2226", color: "#f5d061", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallAmber = { padding: "5px 10px", background: "#d4a72c", color: "#18181b", border: "1px solid #b88e1d", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallGreen = { padding: "5px 10px", background: "#15803d", color: "#ffffff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnDisabled = { padding: "5px 10px", background: "#e5e7eb", color: "#6b7280", border: "1px solid #d1d5db", borderRadius: "6px", cursor: "not-allowed", fontSize: "12px", fontWeight: "600" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
 const thTd = { padding: "10px 12px" };

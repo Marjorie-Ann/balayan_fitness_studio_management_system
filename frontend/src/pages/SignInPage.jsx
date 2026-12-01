@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import FormContainer from "../components/FormContainer";
 import HeaderContainer from "../components/HeaderContainer";
 
+const API_BASE_URL = "https://gary-medieval-buses-towers.trycloudflare.com";
+
 const SignInPage = ({
   onGoToChangePassword,
   onLoginSuccess,
@@ -35,18 +37,9 @@ const SignInPage = ({
     }
 
     const endpoints = [
-      {
-        url: "https://marked-plants-default-deutschland.trycloudflare.com/admin/login",
-        defaultRole: "Admin",
-      },
-      {
-        url: "https://marked-plants-default-deutschland.trycloudflare.com/trainer/login",
-        defaultRole: "Trainer",
-      },
-      {
-        url: "https://marked-plants-default-deutschland.trycloudflare.com/client/login",
-        defaultRole: "Client",
-      },
+      { url: `${API_BASE_URL}/admin/login`, defaultRole: "Admin" },
+      { url: `${API_BASE_URL}/trainer/login`, defaultRole: "Trainer" },
+      { url: `${API_BASE_URL}/client/login`, defaultRole: "Client" },
     ];
 
     try {
