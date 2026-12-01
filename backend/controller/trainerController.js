@@ -77,6 +77,22 @@ export const updateAppointment = async (req, res, next) => {
     }
 };
 
+export const referClient = async (req, res) => {
+    try {
+        const { new_trainer_id, referral_reason } = req.body;
+        const result = await trainerService.referClientToTrainer(
+            req.params.appointmentId,
+            new_trainer_id,
+            referral_reason
+        );
+        res.status(200).json(result);
+    } catch (e) {
+        res.status(e.statusCode || 500).json({
+            error: e.message || "Failed to refer client to another trainer."
+        });
+    }
+};
+
 export const getAvailability = async (req, res, next) => {
     try {
         const data = await trainerService.fetchAvailability(req.params.userId);

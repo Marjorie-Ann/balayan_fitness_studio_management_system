@@ -60,6 +60,13 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   const [availEnd, setAvailEnd] = useState("09:00");
   const [availError, setAvailError] = useState("");
 
+  // States para sa Client Referral (Accepted Appointments Only)
+  const [referAppointmentId, setReferAppointmentId] = useState("");
+  const [referNewTrainerId, setReferNewTrainerId] = useState("");
+  const [referReason, setReferReason] = useState("");
+  const [referError, setReferError] = useState("");
+  const [referSuccess, setReferSuccess] = useState("");
+
   // States para sa Fitness Progress
   const [myClients, setMyClients] = useState([]);
   const [progressRecords, setProgressRecords] = useState([]);
@@ -76,7 +83,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   const trainerName = resolvedTrainer?.full_name || resolvedTrainer?.username || "Trainer";
   const userId = resolvedTrainer?.user_id || resolvedTrainer?.id;
 
-  useEffect(() => {
+  const refreshTrainerDashboardData = () => {
     if (!userId) return;
 
     fetch(`http://localhost:3000/trainer/notifications/${userId}`)
@@ -130,7 +137,56 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
       .then((data) => {
         if (Array.isArray(data)) setProgressRecords(data);
       });
+  };
+
+  useEffect(() => {
+    refreshTrainerDashboardData();
   }, [userId]);
+
+  // Accepted appointments lang ang pwedeng i-refer sa ibang trainer
+  const acceptedAppointments = appointments.filter(
+    (app) => app.appointment_status === "Accepted"
+  );
+
+  // Sync default selected appointment sa Referral dropdown
+  useEffect(() => {
+    if (acceptedAppointments.length > 0) {
+      const exists = acceptedAppointments.some(
+        (a) => Number(a.appointment_id) === Number(referAppointmentId)
+      );
+      if (!exists) {
+        setReferAppointmentId(acceptedAppointments[0].appointment_id);
+      }
+    } else {
+      setReferAppointmentId("");
+    }
+  }, [acceptedAppointments, referAppointmentId]);
+
+  // Available trainers maliban sa current trainer ng napiling appointment
+  const selectedReferralApp = acceptedAppointments.find(
+    (a) => Number(a.appointment_id) === Number(referAppointmentId)
+  );
+  const referralTrainerOptions = trainersList.filter(
+    (t) => Number(t.trainer_id) !== Number(selectedReferralApp?.trainer_id)
+  );
+
+  useEffect(() => {
+    if (referralTrainerOptions.length > 0) {
+      const exists = referralTrainerOptions.some(
+        (t) => Number(t.trainer_id) === Number(referNewTrainerId)
+      );
+      if (!exists) {
+        const firstOpen = referralTrainerOptions.find(
+          (t) => Number(t.active_clients) < 35
+        );
+        setReferNewTrainerId(
+          firstOpen ? firstOpen.trainer_id : referralTrainerOptions[0].trainer_id
+        );
+      }
+    } else {
+      setReferNewTrainerId("");
+    }
+  }, [referralTrainerOptions, referNewTrainerId]);
 
   // Lahat ng unique clients na may 'Accepted' appointment
   const dropdownClients = (() => {
@@ -168,9 +224,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   const pendingCount = appointments.filter(
     (app) => app.appointment_status === "Pending"
   ).length;
-  const acceptedCount = appointments.filter(
-    (app) => app.appointment_status === "Accepted"
-  ).length;
+  const acceptedCount = acceptedAppointments.length;
   const availableSlotsCount = availability.filter(
     (slot) => slot.slot_status === "Available"
   ).length;
@@ -282,34 +336,36 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
       return;
     }
 
-    setAppointments(
-      appointments.map((app) =>
-        app.appointment_id === id
-          ? {
-              ...app,
-              appointment_status: newStatus,
-              rejection_reason: reasonToSave,
-            }
-          : app
-      )
+    refreshTrainerDashboardData();
+    closeReviewModal();
+  };
+
+  const handleReferClient = async (e) => {
+    e.preventDefault();
+    setReferError("");
+    setReferSuccess("");
+
+    const res = await fetch(
+      `http://localhost:3000/trainer/refer-client/${referAppointmentId}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          new_trainer_id: referNewTrainerId,
+          referral_reason: referReason,
+        }),
+      }
     );
 
-    fetch(`http://localhost:3000/trainer/all-trainers`)
-      .then((r) => r.json())
-      .then((list) => {
-        if (Array.isArray(list)) setTrainersList(list);
-      });
+    const data = await res.json();
+    if (!res.ok) {
+      setReferError(data.error || "Failed to refer client.");
+      return;
+    }
 
-    fetch(`http://localhost:3000/trainer/my-clients/${userId}`)
-      .then((r) => r.json())
-      .then((list) => {
-        if (Array.isArray(list)) {
-          setMyClients(list);
-          if (!progClientId && list.length > 0) setProgClientId(list[0].client_id);
-        }
-      });
-
-    closeReviewModal();
+    setReferSuccess(data.message || "Client referred successfully.");
+    setReferReason("");
+    refreshTrainerDashboardData();
   };
 
   const handleAddAvailability = async (e) => {
@@ -449,7 +505,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     </div>
   );
 
-  // Reusable Trainer Availability Section
+  // Reusable Trainer Availability + Client Referral Section
   const renderAvailabilitySection = (rows, isExpanded = false) => (
     <>
       <form className="avail-form" onSubmit={handleAddAvailability}>
@@ -552,6 +608,95 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* CLIENT REFERRAL TO ANOTHER TRAINER (Accepted Appointments Only) */}
+      <div className="referral-section">
+        <h4>Refer Accepted Client to Another Trainer</h4>
+        <p className="client-subtext">
+          Transfer an accepted client schedule to another trainer in case of emergency or schedule conflict.
+        </p>
+
+        <form className="referral-form" onSubmit={handleReferClient}>
+          <select
+            value={referAppointmentId}
+            onChange={(e) => setReferAppointmentId(Number(e.target.value))}
+            disabled={acceptedAppointments.length === 0}
+            required
+          >
+            {acceptedAppointments.length === 0 ? (
+              <option value="">No accepted appointments available</option>
+            ) : (
+              acceptedAppointments.map((app) => {
+                const dateStr = app.appointment_date
+                  ? app.appointment_date.split("T")[0]
+                  : "";
+                const timeRange =
+                  app.start_time && app.end_time
+                    ? ` | ${formatTime(app.start_time)} - ${formatTime(app.end_time)}`
+                    : "";
+                return (
+                  <option key={app.appointment_id} value={app.appointment_id}>
+                    {app.full_name} ({dateStr}
+                    {timeRange}) - Current: {app.trainer_name}
+                  </option>
+                );
+              })
+            )}
+          </select>
+
+          <select
+            value={referNewTrainerId}
+            onChange={(e) => setReferNewTrainerId(Number(e.target.value))}
+            disabled={
+              acceptedAppointments.length === 0 ||
+              referralTrainerOptions.length === 0
+            }
+            required
+          >
+            {referralTrainerOptions.length === 0 ? (
+              <option value="">No other trainers available</option>
+            ) : (
+              referralTrainerOptions.map((t) => {
+                const count = Number(t.active_clients || 0);
+                const isFull = count >= 35;
+                return (
+                  <option
+                    key={t.trainer_id}
+                    value={t.trainer_id}
+                    disabled={isFull}
+                  >
+                    Refer to: {t.full_name} ({count}/35 Clients
+                    {isFull ? " - FULL" : ""})
+                  </option>
+                );
+              })
+            )}
+          </select>
+
+          <input
+            type="text"
+            placeholder="Reason for referral (e.g. Emergency)"
+            value={referReason}
+            onChange={(e) => setReferReason(e.target.value)}
+            disabled={acceptedAppointments.length === 0}
+            required
+          />
+
+          <button
+            type="submit"
+            className="btn-review"
+            disabled={
+              acceptedAppointments.length === 0 ||
+              referralTrainerOptions.length === 0
+            }
+          >
+            Refer Client
+          </button>
+        </form>
+
+        {referError && <p className="form-error-msg">{referError}</p>}
+        {referSuccess && <p className="client-success-msg">{referSuccess}</p>}
       </div>
     </>
   );
