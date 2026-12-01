@@ -21,9 +21,9 @@ export default function AdminPayments() {
   const loadData = async () => {
     try {
       const [cRes, mRes, pRes] = await Promise.all([
-        fetch("http://localhost:3000/admin/clients"),
-        fetch("http://localhost:3000/admin/memberships"),
-        fetch("http://localhost:3000/admin/payments"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/clients"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments"),
       ]);
       const cData = await cRes.json();
       const mData = await mRes.json();
@@ -133,8 +133,8 @@ export default function AdminPayments() {
     try {
       const isEditing = !!editingPayment;
       const url = isEditing
-        ? `http://localhost:3000/admin/payments/${editingPayment.payment_id}`
-        : "http://localhost:3000/admin/payments";
+        ? `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments/${editingPayment.payment_id}`
+        : "[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments";
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -181,7 +181,7 @@ export default function AdminPayments() {
 
   const handleConfirmPaid = async (paymentId) => {
     try {
-      const res = await fetch(`http://localhost:3000/admin/payments/${paymentId}/confirm`, { method: "PATCH" });
+      const res = await fetch(`[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/payments/${paymentId}/confirm`, { method: "PATCH" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
       if (editingPayment?.payment_id === paymentId) {

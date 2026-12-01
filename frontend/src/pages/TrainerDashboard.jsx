@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 
+const API_BASE_URL = "https://marked-plants-default-deutschland.trycloudflare.com";
+
 // 12-hour format (para sa Trainer Availability)
 const formatTime = (timeStr) => {
   if (!timeStr) return "";
@@ -86,25 +88,25 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   const refreshTrainerDashboardData = () => {
     if (!userId) return;
 
-    fetch(`http://localhost:3000/trainer/notifications/${userId}`)
+    fetch(`${API_BASE_URL}/trainer/notifications/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setNotifications(data);
       });
 
-    fetch(`http://localhost:3000/trainer/appointments/${userId}`)
+    fetch(`${API_BASE_URL}/trainer/appointments/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setAppointments(data);
       });
 
-    fetch(`http://localhost:3000/trainer/availability/${userId}`)
+    fetch(`${API_BASE_URL}/trainer/availability/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setAvailability(data);
       });
 
-    fetch(`http://localhost:3000/trainer/all-trainers`)
+    fetch(`${API_BASE_URL}/trainer/all-trainers`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -123,7 +125,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
         }
       });
 
-    fetch(`http://localhost:3000/trainer/my-clients/${userId}`)
+    fetch(`${API_BASE_URL}/trainer/my-clients/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -132,7 +134,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
         }
       });
 
-    fetch(`http://localhost:3000/trainer/fitness-progress/${userId}`)
+    fetch(`${API_BASE_URL}/trainer/fitness-progress/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setProgressRecords(data);
@@ -296,7 +298,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   };
 
   const markAllAsRead = async () => {
-    await fetch(`http://localhost:3000/trainer/notifications/${userId}/read`, {
+    await fetch(`${API_BASE_URL}/trainer/notifications/${userId}/read`, {
       method: "PUT",
     });
     setNotifications(notifications.map((n) => ({ ...n, read: 1 })));
@@ -321,7 +323,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
       return;
     }
 
-    const res = await fetch(`http://localhost:3000/trainer/appointments/${id}`, {
+    const res = await fetch(`${API_BASE_URL}/trainer/appointments/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -346,7 +348,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     setReferSuccess("");
 
     const res = await fetch(
-      `http://localhost:3000/trainer/refer-client/${referAppointmentId}`,
+      `${API_BASE_URL}/trainer/refer-client/${referAppointmentId}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -372,7 +374,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     e.preventDefault();
     setAvailError("");
 
-    const res = await fetch(`http://localhost:3000/trainer/availability/${userId}`, {
+    const res = await fetch(`${API_BASE_URL}/trainer/availability/${userId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -394,7 +396,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   };
 
   const handleDeleteAvailability = async (availabilityId) => {
-    const res = await fetch(`http://localhost:3000/trainer/availability/${availabilityId}`, {
+    const res = await fetch(`${API_BASE_URL}/trainer/availability/${availabilityId}`, {
       method: "DELETE",
     });
 
@@ -407,7 +409,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     e.preventDefault();
     setProgError("");
 
-    const res = await fetch(`http://localhost:3000/trainer/fitness-progress/${userId}`, {
+    const res = await fetch(`${API_BASE_URL}/trainer/fitness-progress/${userId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -429,7 +431,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
   };
 
   const handleDeleteProgress = async (progressId) => {
-    const res = await fetch(`http://localhost:3000/trainer/fitness-progress/${progressId}`, {
+    const res = await fetch(`${API_BASE_URL}/trainer/fitness-progress/${progressId}`, {
       method: "DELETE",
     });
 

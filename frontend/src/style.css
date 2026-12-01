@@ -25,9 +25,9 @@ body {
   background: #000000;
   color: #ffffff;
   display: flex;
-  align-items: flex-start; /* itataas ang buong content mula sa gitna */
+  align-items: flex-start;
   justify-content: center;
-  padding: 60px 24px 24px; /* kontrolado ang layo mula sa pinakataas */
+  padding: 60px 24px 24px;
   text-align: center;
   min-height: 100vh;
 }
@@ -496,11 +496,6 @@ header > small {
   color: #111111;
 }
 
-/* Expanded table view when clicking sidebar tabs */
-.table-scroll-expanded {
-  max-height: 68vh;
-}
-
 /* Full-screen layout para sa Dashboard */
 .dash-wrapper {
   width: 100%;
@@ -647,6 +642,7 @@ header > small {
   margin-bottom: 18px;
   border: 2px solid #d4af37;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
 }
 
 .dash-box h3 {
@@ -712,8 +708,40 @@ header > small {
   font-size: 14px;
 }
 
+/* Tables & Horizontal/Vertical Scrolling */
+.table-scroll {
+  width: 100%;
+  max-height: 280px;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 6px;
+}
+
+.table-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.table-scroll::-webkit-scrollbar-track {
+  background: #f3efe2;
+  border-radius: 4px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: #d4af37;
+  border-radius: 4px;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
 .simple-table {
   width: 100%;
+  min-width: 650px;
   border-collapse: collapse;
   font-size: 14px;
 }
@@ -724,6 +752,7 @@ header > small {
   padding: 12px 10px;
   text-align: left;
   background: #ffffff;
+  white-space: nowrap;
 }
 
 .simple-table th {
@@ -754,23 +783,6 @@ header > small {
 .appointments-table th:nth-child(3),
 .appointments-table td:nth-child(3) {
   text-align: center;
-}
-
-@media (max-width: 768px) {
-  .summary-row {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.table-scroll {
-  max-height: 280px;
-  overflow-y: auto;
-}
-
-.table-scroll thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
 }
 
 /* Review Button & Modal */
@@ -901,12 +913,6 @@ header > small {
   margin: 0;
 }
 
-@media (max-width: 768px) {
-  .avail-form {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Dashboard Spacing & Utility Classes */
 .dash-box-spaced {
   margin-top: 24px;
@@ -1004,12 +1010,6 @@ header > small {
   cursor: not-allowed;
 }
 
-@media (max-width: 768px) {
-  .progress-form {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Live BMI Calculator Bar & Remarks Badges */
 .bmi-preview-bar {
   margin-top: 10px;
@@ -1100,12 +1100,6 @@ header > small {
   font-weight: 700;
 }
 
-@media (max-width: 900px) {
-  .summary-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 .status-accepted {
   color: #16a34a;
 }
@@ -1132,7 +1126,6 @@ header > small {
   flex: 1;
 }
 
-/* Kapag may form sa itaas (Trainer Availability & BMI Calculator), sakto pa rin ang height ng table */
 .dash-box-expanded .avail-form + .table-scroll-expanded,
 .dash-box-expanded .form-error-msg + .table-scroll-expanded,
 .dash-box-expanded .bmi-preview-bar + .table-scroll-expanded {
@@ -1348,7 +1341,6 @@ header > small {
   text-align: left;
 }
 
-/* Clean alignment for Trainer & Client Notification Dropdown */
 .client-notif-item p {
   border-bottom: none !important;
   padding: 2px 0 0 0 !important;
@@ -1375,14 +1367,6 @@ header > small {
 .client-notif-top small {
   color: #666666;
   font-size: 11px;
-}
-
-@media (max-width: 768px) {
-  .client-membership-grid,
-  .client-progress-summary,
-  .client-appt-form {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Client Referral Section inside Trainer Availability */
@@ -1438,8 +1422,93 @@ header > small {
   margin-top: 20px;
 }
 
+/* =========================================================
+   RESPONSIVE / MOBILE STYLES
+   ========================================================= */
 @media (max-width: 900px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .referral-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Header: Title sa Row 1, Search Bar + Notifications + Sidebar Button magkatabi sa Row 2 */
+  .dash-header {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .dash-header-left {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dash-header-left h2 {
+    font-size: 18px;
+    text-align: center;
+  }
+
+  .dash-search {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .dash-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .dash-actions button:not(.menu-toggle-btn) {
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .notif-menu {
+    right: -36px;
+    width: 280px;
+  }
+
+  /* Dashboard Padding & Box Layout */
+  .dash-content {
+    padding: 16px 14px 32px;
+  }
+
+  .dash-box {
+    padding: 16px 14px;
+  }
+
+  .dash-box-header-row {
+    gap: 8px;
+  }
+
+  .dash-box-header-row h3 {
+    font-size: 16px;
+  }
+
+  .btn-view-all {
+    padding: 5px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* Grids */
+  .summary-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .avail-form,
+  .progress-form,
+  .client-membership-grid,
+  .client-progress-summary,
+  .client-appt-form {
     grid-template-columns: 1fr;
   }
 }

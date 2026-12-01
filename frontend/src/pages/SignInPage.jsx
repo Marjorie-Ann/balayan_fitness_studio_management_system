@@ -35,16 +35,25 @@ const SignInPage = ({
     }
 
     const endpoints = [
-      "http://localhost:3000/admin/login",
-      "http://localhost:3000/trainer/login",
-      "http://localhost:3000/client/login",
+      {
+        url: "https://marked-plants-default-deutschland.trycloudflare.com/admin/login",
+        defaultRole: "Admin",
+      },
+      {
+        url: "https://marked-plants-default-deutschland.trycloudflare.com/trainer/login",
+        defaultRole: "Trainer",
+      },
+      {
+        url: "https://marked-plants-default-deutschland.trycloudflare.com/client/login",
+        defaultRole: "Client",
+      },
     ];
 
     try {
       let loggedInUser = null;
       let lastErrorMessage = "Invalid username or password.";
 
-      for (const url of endpoints) {
+      for (const { url, defaultRole } of endpoints) {
         const response = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -64,14 +73,23 @@ const SignInPage = ({
 
         if (response.ok) {
           // Handles both trainer/admin format and client format (data.message object)
-          loggedInUser =
+          const rawUser =
             data.data ||
             data.user ||
             data.trainer ||
             (typeof data.message === "object" ? data.message : data);
+
+          loggedInUser = {
+            ...rawUser,
+            role: rawUser?.role || defaultRole,
+          };
           break;
         } else {
           lastErrorMessage = data.error || data.message || lastErrorMessage;
+          // Stop checking other portals if the account exists but is Inactive (403)
+          if (response.status === 403) {
+            break;
+          }
         }
       }
 
@@ -86,7 +104,7 @@ const SignInPage = ({
         return;
       }
 
-      // Save user session for client dashboard and password updates
+      // Save user session for dashboard and password updates
       localStorage.setItem("bfs_user", JSON.stringify(loggedInUser));
 
       setUsername("");

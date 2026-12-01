@@ -57,8 +57,8 @@ export default function AdminAccounts() {
   const fetchUsers = async () => {
     try {
       const [usersRes, clientsRes] = await Promise.all([
-        fetch("http://localhost:3000/admin/users"),
-        fetch("http://localhost:3000/admin/clients"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/users"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/clients"),
       ]);
 
       const usersData = await usersRes.json();
@@ -149,7 +149,7 @@ export default function AdminAccounts() {
     setLoading(true);
     try {
       const endpoint = roleTab === "Client" ? "/clients" : "/trainers";
-      const res = await fetch(`http://localhost:3000/admin${endpoint}`, {
+      const res = await fetch(`[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -198,7 +198,7 @@ export default function AdminAccounts() {
   const handleDelete = async (userId, username) => {
     if (!window.confirm(`Delete account "${username}"?`)) return;
     try {
-      const res = await fetch(`http://localhost:3000/admin/users/${userId}`, { method: "DELETE" });
+      const res = await fetch(`[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/users/${userId}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
       setMessage({ type: "success", text: data.message });

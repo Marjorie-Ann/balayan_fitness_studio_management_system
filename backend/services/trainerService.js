@@ -25,7 +25,11 @@ export const login = async (user) => {
 
     const trainer = existing[0];
 
-    if (trainer.account_status !== 'Active') {
+    if (trainer.role && String(trainer.role).trim().toLowerCase() !== 'trainer') {
+        throw new ValidationError("Access denied. This login is for trainer accounts only.", 403);
+    }
+
+    if (String(trainer.account_status || 'Active').trim().toLowerCase() !== 'active') {
         throw new ValidationError("Account is inactive. Please contact admin.", 403);
     }
 
@@ -66,7 +70,11 @@ export const changePassword = async (data) => {
 
     const trainer = existing[0];
 
-    if (trainer.account_status !== 'Active') {
+    if (trainer.role && String(trainer.role).trim().toLowerCase() !== 'trainer') {
+        throw new ValidationError("Access denied. This feature is for trainer accounts only.", 403);
+    }
+
+    if (String(trainer.account_status || 'Active').trim().toLowerCase() !== 'active') {
         throw new ValidationError("Account is inactive. Please contact admin.", 403);
     }
 

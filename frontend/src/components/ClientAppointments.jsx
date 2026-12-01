@@ -31,7 +31,7 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
 
     try {
       const res = await fetch(
-        `http://localhost:3000/client/appointments/change/${appointmentId}`,
+        `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/client/appointments/change/${appointmentId}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

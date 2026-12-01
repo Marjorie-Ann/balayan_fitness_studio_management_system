@@ -7,7 +7,8 @@ import clientRoutes from "./routes/clientRoutes.js";
 import trainerRoutes from "./routes/trainerRoutes.js";
 
 let corsOptions = {
-    origin: ["http://localhost:5173", "http://localhost:5174"]
+    origin: true,
+    credentials: true
 };
 
 // create express app
