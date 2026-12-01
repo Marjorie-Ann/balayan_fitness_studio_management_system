@@ -34,13 +34,13 @@ function QrThumbnail({ code, onClick }) {
             width: "56px",
             height: "56px",
             borderRadius: "6px",
-            border: "1px solid #e5e7eb",
+            border: "1px solid #d6cfc0",
             background: "#fff",
             padding: "2px",
           }}
         />
       )}
-      <code style={{ fontSize: "11px", color: "#374151" }}>{code}</code>
+      <code style={{ fontSize: "11px", color: "#4b5563" }}>{code}</code>
     </div>
   );
 }
@@ -195,10 +195,13 @@ export default function AdminAccounts() {
     }
   };
 
-  const handleDelete = async (userId, username) => {
-    if (!window.confirm(`Delete account "${username}"?`)) return;
+  const handleToggleAccountStatus = async (user) => {
+    const isInactive = user.account_status === "Inactive";
+    const actionWord = isInactive ? "Activate" : "Deactivate";
+    if (!window.confirm(`${actionWord} account "${user.username}"?`)) return;
+
     try {
-      const res = await fetch(`http://localhost:3000/admin/users/${userId}`, { method: "DELETE" });
+      const res = await fetch(`http://localhost:3000/admin/users/${user.user_id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
       setMessage({ type: "success", text: data.message });
@@ -208,28 +211,35 @@ export default function AdminAccounts() {
     }
   };
 
-  const filteredUsers = users.filter((u) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
+ const filteredUsers = users
+    .filter((u) => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
 
-    const searchableText = [
-      u.role,
-      u.full_name,
-      u.username,
-      u.email,
-      u.contact_number,
-      u.qr_code,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
+      const searchableText = [
+        u.role,
+        u.account_status,
+        u.full_name,
+        u.username,
+        u.email,
+        u.contact_number,
+        u.qr_code,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
-    return searchableText.includes(q);
-  });
+      return searchableText.includes(q);
+    })
+    .sort((a, b) => {
+      const aInactive = a.account_status === "Inactive" ? 1 : 0;
+      const bInactive = b.account_status === "Inactive" ? 1 : 0;
+      return aInactive - bInactive;
+    });
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontSize: "24px" }}>Account Creation & Management</h1>
+      <h1 style={{ marginTop: 0, fontSize: "24px", color: "#1f2226" }}>Account Creation & Management</h1>
 
       {message.text && (
         <div style={{
@@ -281,7 +291,7 @@ export default function AdminAccounts() {
             required
           />
           <input style={inputStyle} placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-          <input style={inputStyle} type="password" placeholder="Password (min 8 chars + special)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+          <input style={inputStyle} type="password" placeholder="Password(min 8 chars + special)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
           <button type="submit" disabled={loading} style={btnPrimary}>
             {loading ? "Saving..." : `Save ${roleTab}`}
           </button>
@@ -291,10 +301,10 @@ export default function AdminAccounts() {
       {/* Users Table */}
       <div style={{ ...cardStyle, marginTop: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "10px", flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>Registered Accounts</h3>
+          <h3 style={{ margin: 0, color: "#1f2226" }}>Registered Accounts</h3>
           <input
             style={{ ...inputStyle, width: "280px" }}
-            placeholder="Search role, name, username, email, contact, QR..."
+            placeholder="Search role, name, username, email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -303,41 +313,74 @@ export default function AdminAccounts() {
         <div style={{ overflowX: "auto" }}>
           <table style={tableStyle}>
             <thead>
-              <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                <th style={thTd}>Role</th>
-                <th style={thTd}>Full Name</th>
-                <th style={thTd}>Username</th>
-                <th style={thTd}>Email / Contact</th>
-                <th style={thTd}>QR Code</th>
-                <th style={thTd}>Actions</th>
+              <tr style={{ background: "#faf8f3", textAlign: "left", borderBottom: "2px solid #e2d8be" }}>
+                <th style={{ ...thTd, color: "#9a7416" }}>Role</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Full Name</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Username</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Email / Contact</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>QR Code</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((u) => (
-                <tr key={u.user_id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                  <td style={thTd}><strong>{u.role}</strong></td>
-                  <td style={thTd}>{u.full_name}</td>
-                  <td style={thTd}>{u.username}</td>
-                  <td style={thTd}>{u.email || "-"}<br /><small style={{ color: "#6b7280" }}>{u.contact_number || ""}</small></td>
-                  <td style={thTd}>
-                    {u.role === "Client" && u.qr_code ? (
-                      <QrThumbnail code={u.qr_code} onClick={() => handleViewQr(u)} />
-                    ) : (
-                      <span>-</span>
-                    )}
-                  </td>
-                  <td style={thTd}>
-                    <div style={{ display: "flex", gap: "6px" }}>
-                      {u.role === "Client" && u.qr_code && (
-                        <button type="button" onClick={() => handleViewQr(u)} style={btnSmallBlue}>View / Print QR</button>
-                      )}
+              {filteredUsers.map((u) => {
+                const isInactive = u.account_status === "Inactive";
+                return (
+                  <tr
+                    key={u.user_id}
+                    style={{
+                      borderTop: "1px solid #efece4",
+                      opacity: isInactive ? 0.72 : 1,
+                    }}
+                  >
+                    <td style={thTd}>
+                      <strong style={{ color: "#1f2226" }}>{u.role}</strong>
                       {u.role !== "Admin" && (
-                        <button type="button" onClick={() => handleDelete(u.user_id, u.username)} style={btnSmallRed}>Delete</button>
+                        <div style={{ marginTop: "4px" }}>
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: "600",
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              background: isInactive ? "#fee2e2" : "#dcfce7",
+                              color: isInactive ? "#991b1b" : "#166534",
+                            }}
+                          >
+                            {u.account_status || "Active"}
+                          </span>
+                        </div>
                       )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td style={thTd}>{u.full_name}</td>
+                    <td style={thTd}>{u.username}</td>
+                    <td style={thTd}>{u.email || "-"}<br /><small style={{ color: "#6b7280" }}>{u.contact_number || ""}</small></td>
+                    <td style={thTd}>
+                      {u.role === "Client" && u.qr_code ? (
+                        <QrThumbnail code={u.qr_code} onClick={() => handleViewQr(u)} />
+                      ) : (
+                        <span>-</span>
+                      )}
+                    </td>
+                    <td style={thTd}>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        {u.role === "Client" && u.qr_code && (
+                          <button type="button" onClick={() => handleViewQr(u)} style={btnSmallBlue}>View / Print QR</button>
+                        )}
+                        {u.role !== "Admin" && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAccountStatus(u)}
+                            style={isInactive ? btnSmallGreen : btnSmallRed}
+                          >
+                            {isInactive ? "Activate" : "Deactivate"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredUsers.length === 0 && (
                 <tr><td colSpan="6" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>No accounts found.</td></tr>
               )}
@@ -351,12 +394,13 @@ export default function AdminAccounts() {
   );
 }
 
-const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
-const inputStyle = { padding: "10px", border: "1px solid #d1d5db", borderRadius: "8px", fontSize: "14px" };
-const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const tabActive = { padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const tabInactive = { padding: "8px 16px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "8px", cursor: "pointer" };
-const btnSmallBlue = { padding: "5px 10px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
-const btnSmallRed = { padding: "5px 10px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
+const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", border: "1px solid #e5e0d5", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" };
+const inputStyle = { padding: "10px", border: "1px solid #d1ccc0", borderRadius: "8px", fontSize: "14px", color: "#1f2937" };
+const btnPrimary = { padding: "10px 16px", background: "#c59b27", color: "#181a1d", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const tabActive = { padding: "8px 16px", background: "#1f2226", color: "#e5c158", border: "1px solid #c59b27", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const tabInactive = { padding: "8px 16px", background: "#efece4", color: "#374151", border: "1px solid #e2ddd2", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const btnSmallBlue = { padding: "5px 10px", background: "#1f2226", color: "#e5c158", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallRed = { padding: "5px 10px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallGreen = { padding: "5px 10px", background: "#16a34a", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
 const thTd = { padding: "10px 12px", verticalAlign: "middle" };
