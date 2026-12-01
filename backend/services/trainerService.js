@@ -124,6 +124,47 @@ export const changeAppointmentStatus = async (appointmentId, status, rejectionRe
     return `Appointment ${status.toLowerCase()} successfully`;
 };
 
+// Refer Accepted Appointment to Another Trainer
+export const referClientToTrainer = async (appointmentId, newTrainerId, referralReason) => {
+    if (!appointmentId || !newTrainerId) {
+        throw new ValidationError("Please select both an accepted client schedule and a new trainer.", 400);
+    }
+
+    if (!referralReason || !referralReason.trim()) {
+        throw new ValidationError("Please provide a reason for referring this client.", 400);
+    }
+
+    const details = await trainerModel.getAppointmentDetails(appointmentId);
+    if (!details) {
+        throw new ValidationError("Appointment not found.", 404);
+    }
+
+    if (details.appointment_status !== 'Accepted') {
+        throw new ValidationError("Only accepted schedules can be referred to another trainer.", 400);
+    }
+
+    if (Number(details.trainer_id) === Number(newTrainerId)) {
+        throw new ValidationError("Please select a different trainer for referral.", 400);
+    }
+
+    const stats = await trainerModel.getTrainerClientStats(newTrainerId, details.client_id);
+    if (!stats.isExistingClient && stats.activeClients >= MAX_CLIENTS_PER_TRAINER) {
+        throw new ValidationError(`Selected trainer has reached the maximum limit of ${MAX_CLIENTS_PER_TRAINER} active clients.`, 400);
+    }
+
+    const updated = await trainerModel.referAppointmentToTrainer(
+        appointmentId,
+        Number(newTrainerId),
+        referralReason.trim()
+    );
+
+    if (!updated) {
+        throw new ValidationError("Selected new trainer was not found.", 404);
+    }
+
+    return updated;
+};
+
 // Availability
 export const fetchAvailability = async () => {
     return await trainerModel.getAvailabilityByUserId();

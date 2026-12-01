@@ -20,17 +20,37 @@ body {
 }
 
 .welcome-screen {
-  background: black;
+  position: relative;
+  overflow: hidden;
+  background: #000000;
   color: #ffffff;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* itataas ang buong content mula sa gitna */
   justify-content: center;
-  padding: 24px;
+  padding: 60px 24px 24px; /* kontrolado ang layo mula sa pinakataas */
   text-align: center;
-  height: 1000px;
+  min-height: 100vh;
+}
+
+.welcome-screen::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  background-image: linear-gradient(
+      rgba(0, 0, 0, 0.72),
+      rgba(0, 0, 0, 0.78)
+    ),
+    url("./pic/bfs facility.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(5px);
+  z-index: 0;
 }
 
 .welcome-content {
+  position: relative;
+  z-index: 1;
   max-width: 720px;
   width: 100%;
   display: flex;
@@ -73,7 +93,7 @@ body {
   border: none;
   outline: none;
   border-radius: 10px;
-  padding: 9px 42px;
+  padding: 9px 15px;
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
@@ -111,11 +131,11 @@ body {
 }
 
 .welcome-logo {
-  width: 130px;
-  height: 130px;
+  width: 100px;
+  height: 100px;
   border-radius: 50%;
   display: block;
-  margin: 0 auto 22px auto;
+  margin: 60px;
   object-fit: cover;
 }
 
@@ -141,6 +161,8 @@ header > small {
 }
 
 #formContainer {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 400px;
   margin: 0 auto;
@@ -148,8 +170,9 @@ header > small {
   text-align: left;
   font-weight: bolder;
   border-radius: 12px;
-  background: rgb(0, 0, 0);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 1);
+  background: rgba(0, 0, 0, 0.92);
+  border: 1.5px solid #d4af37;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
   color: rgb(0, 0, 0);
 }
 
@@ -237,12 +260,31 @@ header > small {
 }
 
 .app-wrapper {
+  position: relative;
+  overflow: hidden;
   min-height: 100vh;
   padding: 50px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  background: #000000;
+}
+
+.app-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  background-image: linear-gradient(
+      rgba(0, 0, 0, 0.72),
+      rgba(0, 0, 0, 0.78)
+    ),
+    url("./pic/bfs facility.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(5px);
+  z-index: 0;
 }
 
 /* COLLAPSIBLE SIDEBAR DASHBOARD LAYOUT */
@@ -1339,6 +1381,65 @@ header > small {
   .client-membership-grid,
   .client-progress-summary,
   .client-appt-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Client Referral Section inside Trainer Availability */
+.referral-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #ece7d8;
+}
+
+.referral-section h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111111;
+}
+
+.referral-form {
+  display: grid;
+  grid-template-columns: 1.5fr 1.3fr 1.5fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.referral-form select,
+.referral-form input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d4af37;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background-color: #ffffff;
+  color: #000000;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.referral-form select {
+  cursor: pointer;
+}
+
+.referral-form button {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.dash-box-expanded .table-spaced + .referral-section {
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .referral-form {
     grid-template-columns: 1fr;
   }
 }
