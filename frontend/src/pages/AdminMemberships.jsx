@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import SearchableClientSelect from "../components/SearchableClientSelect";
 
 const getTodayString = () => {
   const now = new Date();
@@ -40,6 +41,7 @@ export default function AdminMemberships() {
   });
   const [editingId, setEditingId] = useState(null);
   const [editingClientName, setEditingClientName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const formCardRef = useRef(null);
 
@@ -66,7 +68,16 @@ export default function AdminMemberships() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setMessage({ type: "", text: "" });
+
+    if (!editingId && !form.client_id) {
+      setMessage({ type: "error", text: "Please select a client first." });
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       const url = editingId
         ? `http://localhost:3000/admin/memberships/${editingId}`
@@ -95,6 +106,8 @@ export default function AdminMemberships() {
       loadData();
     } catch (err) {
       setMessage({ type: "error", text: err.message });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -208,18 +221,14 @@ export default function AdminMemberships() {
         <form onSubmit={handleSubmit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", alignItems: "end" }}>
           <div>
             <label style={labelStyle}>Client</label>
-            <select
-              style={{ ...inputStyle, width: "100%" }}
+            <SearchableClientSelect
+              clients={clients}
               value={form.client_id}
-              onChange={(e) => setForm({ ...form, client_id: e.target.value })}
-              disabled={!!editingId}
-              required={!editingId}
-            >
-              <option value="">{editingId && editingClientName ? editingClientName : "-- Select Client --"}</option>
-              {clients.map((c) => (
-                <option key={c.client_id} value={String(c.client_id)}>{c.full_name} ({c.qr_code})</option>
-              ))}
-            </select>
+              onChange={(clientId) => setForm({ ...form, client_id: clientId })}
+              disabled={!!editingId || isSubmitting}
+              placeholder={editingId && editingClientName ? editingClientName : "-- Select Client --"}
+              showQr={true}
+            />
           </div>
 
           <div>
@@ -228,6 +237,7 @@ export default function AdminMemberships() {
               style={{ ...inputStyle, width: "100%" }}
               value={form.membership_type}
               onChange={(e) => setForm({ ...form, membership_type: e.target.value })}
+              disabled={isSubmitting}
               required
             >
               <option value="Weekly">Weekly (7 Days)</option>
@@ -243,6 +253,7 @@ export default function AdminMemberships() {
               type="date"
               value={form.start_date}
               onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              disabled={isSubmitting}
               required
             />
           </div>
@@ -257,11 +268,22 @@ export default function AdminMemberships() {
           </div>
 
           <div style={{ display: "flex", gap: "8px" }}>
-            <button type="submit" style={btnPrimary}>{editingId ? "Update" : "Assign"}</button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{
+                ...btnPrimary,
+                opacity: isSubmitting ? 0.6 : 1,
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+              }}
+            >
+              {isSubmitting ? "Saving..." : editingId ? "Update" : "Assign"}
+            </button>
             {editingId && (
               <button
                 type="button"
                 onClick={cancelEdit}
+                disabled={isSubmitting}
                 style={btnCancel}
               >
                 Cancel
