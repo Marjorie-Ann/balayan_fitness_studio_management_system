@@ -196,6 +196,20 @@ export const createMembership = async (membershipData) => {
 
     const status = computeMembershipStatus(start_date, expiration_date);
 
+    await adminModel.syncMembershipStatuses();
+
+    const existingMembership = await adminModel.findOverlappingOrActiveMembership(
+        client_id,
+        start_date,
+        expiration_date
+    );
+    if (existingMembership) {
+        throw new ValidationError(
+            `${client.full_name} already has an ${existingMembership.status} ${existingMembership.membership_type} membership (${existingMembership.start_date} to ${existingMembership.expiration_date}).`,
+            409
+        );
+    }
+
     const membershipId = await adminModel.createMembership({
         client_id,
         membership_type,
@@ -206,6 +220,8 @@ export const createMembership = async (membershipData) => {
 
     return await adminModel.findMembershipById(membershipId);
 };
+
+
 // 1.3.2 Get All Memberships (syncs statuses first)
 export const getAllMemberships = async () => {
     await adminModel.syncMembershipStatuses();
@@ -289,6 +305,43 @@ const generateTransactionId = () => {
     return `TXN-${yyyy}${mm}${dd}-${randomPart}`;
 };
 
+// Helper: Auto-renew an Expired membership when Paid in Cash Payments
+const renewExpiredMembershipIfPaid = async (membershipId) => {
+    if (!membershipId) return;
+
+    await adminModel.syncMembershipStatuses();
+    const membership = await adminModel.findMembershipById(membershipId);
+    if (!membership) return;
+
+    const now = new Date();
+    const formatLocalYMD = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const todayStr = formatLocalYMD(now);
+    const isExpired =
+        String(membership.status || "").trim().toLowerCase() === "expired" ||
+        String(membership.expiration_date || "").slice(0, 10) < todayStr;
+
+    if (!isExpired) return;
+
+    const endDate = new Date(now);
+    const planType = String(membership.membership_type || "").trim().toLowerCase();
+
+    if (planType === "weekly") {
+        endDate.setDate(endDate.getDate() + 7);
+    } else if (planType === "yearly") {
+        endDate.setFullYear(endDate.getFullYear() + 1);
+    } else {
+        // Default: Monthly
+        endDate.setMonth(endDate.getMonth() + 1);
+    }
+
+    await adminModel.renewMembershipDates(membershipId, {
+        start_date: todayStr,
+        expiration_date: formatLocalYMD(endDate),
+    });
+};
+
 // 1.4.1 Record Cash Payment
 export const recordCashPayment = async (paymentData) => {
     const {
@@ -362,6 +415,10 @@ export const recordCashPayment = async (paymentData) => {
         payment_date: payment_date || null
     });
 
+    if (payment_status === "Paid" && membership_id) {
+        await renewExpiredMembershipIfPaid(membership_id);
+    }
+
     return await adminModel.findPaymentById(paymentId);
 };
 
@@ -401,6 +458,11 @@ export const confirmCashPayment = async (paymentId) => {
     }
 
     await adminModel.confirmCashPaymentById(paymentId);
+
+    if (existing.membership_id) {
+        await renewExpiredMembershipIfPaid(existing.membership_id);
+    }
+
     return await adminModel.findPaymentById(paymentId);
 };
 
@@ -470,6 +532,10 @@ export const updateCashPayment = async (paymentId, paymentData) => {
         amount: numericAmount.toFixed(2),
         payment_status
     });
+
+    if (payment_status === "Paid" && membership_id) {
+        await renewExpiredMembershipIfPaid(membership_id);
+    }
 
     return await adminModel.findPaymentById(paymentId);
 };

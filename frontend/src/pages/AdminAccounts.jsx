@@ -211,7 +211,13 @@ export default function AdminAccounts() {
     }
   };
 
- const filteredUsers = users
+ const ROLE_PRIORITY = {
+    Client: 1,
+    Trainer: 2,
+    Admin: 3,
+  };
+
+  const filteredUsers = users
     .filter((u) => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
@@ -232,11 +238,17 @@ export default function AdminAccounts() {
       return searchableText.includes(q);
     })
     .sort((a, b) => {
+      const aRole = ROLE_PRIORITY[a.role] || 4;
+      const bRole = ROLE_PRIORITY[b.role] || 4;
+      if (aRole !== bRole) return aRole - bRole;
+
       const aInactive = a.account_status === "Inactive" ? 1 : 0;
       const bInactive = b.account_status === "Inactive" ? 1 : 0;
-      return aInactive - bInactive;
-    });
+      if (aInactive !== bInactive) return aInactive - bInactive;
 
+      return Number(b.user_id || 0) - Number(a.user_id || 0);
+    });
+    
   return (
     <div>
       <h1 style={{ marginTop: 0, fontSize: "24px", color: "#1f2226" }}>Account Creation & Management</h1>

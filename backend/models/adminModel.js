@@ -197,6 +197,28 @@ export const createMembership = async ({ client_id, membership_type, start_date,
     return result.insertId;
 };
 
+// Check kung may active o overlapping membership na ang client
+export const findOverlappingOrActiveMembership = async (clientId, startDate, expirationDate) => {
+    const [rows] = await db.query(
+        `SELECT 
+            membership_id,
+            membership_type,
+            DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
+            DATE_FORMAT(expiration_date, '%Y-%m-%d') AS expiration_date,
+            status
+         FROM memberships
+         WHERE client_id = ?
+           AND (
+               (status = 'Active' AND expiration_date >= CURDATE())
+               OR (start_date <= ? AND expiration_date >= ?)
+           )
+         ORDER BY expiration_date DESC
+         LIMIT 1`,
+        [clientId, expirationDate, startDate]
+    );
+    return rows[0];
+};
+
 // Get all memberships (with client info)
 export const getAllMemberships = async () => {
     const [rows] = await db.query(`
@@ -253,6 +275,17 @@ export const updateMembershipById = async (membershipId, { membership_type, star
     return result.affectedRows;
 };
 
+// Auto-renew an Expired membership when Paid in Cash Payments
+export const renewMembershipDates = async (membershipId, { start_date, expiration_date }) => {
+    const [result] = await db.query(
+        `UPDATE memberships
+         SET start_date = ?, expiration_date = ?, status = 'Active'
+         WHERE membership_id = ?`,
+        [start_date, expiration_date, membershipId]
+    );
+    return result.affectedRows;
+};
+
 export const getAllUsers = async () => {
     const [rows] = await db.query(`
         SELECT 
@@ -265,6 +298,12 @@ export const getAllUsers = async () => {
         LEFT JOIN clients c ON u.user_id = c.user_id
         LEFT JOIN trainers t ON u.user_id = t.user_id
         ORDER BY 
+            CASE u.role
+                WHEN 'Client' THEN 1
+                WHEN 'Trainer' THEN 2
+                WHEN 'Admin' THEN 3
+                ELSE 4
+            END ASC,
             CASE WHEN COALESCE(u.account_status, 'Active') = 'Inactive' THEN 1 ELSE 0 END ASC,
             u.user_id DESC
     `);

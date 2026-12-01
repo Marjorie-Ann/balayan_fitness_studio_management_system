@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import SearchableClientSelect from "../components/SearchableClientSelect";
 
 const PLAN_PRICES = {
   Weekly: 300,
@@ -123,9 +124,29 @@ export default function AdminPayments() {
     setForm({ client_id: "", membership_id: "", amount: "", cash_received: false });
   };
 
+  const handleConfirmPaid = async (paymentId) => {
+    setMessage({ type: "", text: "" });
+    try {
+      const res = await fetch(`http://localhost:3000/admin/payments/${paymentId}/confirm`, {
+        method: "PATCH",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to confirm payment.");
+      setMessage({ type: "success", text: data.message || "Payment confirmed as Paid." });
+      loadData();
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    }
+  };
+
   const handleRecord = async (e) => {
     e.preventDefault();
     setMessage({ type: "", text: "" });
+
+    if (!form.client_id) {
+      setMessage({ type: "error", text: "Please select a client first." });
+      return;
+    }
 
     if (!form.membership_id) {
       setMessage({ type: "error", text: "Please select an unpaid membership plan for this client." });
@@ -287,23 +308,17 @@ export default function AdminPayments() {
         <form onSubmit={handleRecord} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", alignItems: "end" }}>
           <div>
             <label style={labelStyle}>Client</label>
-            <select
-              style={{ ...inputStyle, width: "100%" }}
+            <SearchableClientSelect
+              clients={enrolledClients}
               value={String(form.client_id)}
-              onChange={(e) => handleClientChange(e.target.value)}
-              required
-            >
-              <option value="">
-                {enrolledClients.length === 0
+              onChange={(clientId) => handleClientChange(clientId)}
+              placeholder={
+                enrolledClients.length === 0
                   ? "-- No clients with membership yet --"
-                  : "-- Select Client --"}
-              </option>
-              {enrolledClients.map((c) => (
-                <option key={c.client_id} value={String(c.client_id)}>
-                  {c.full_name}
-                </option>
-              ))}
-            </select>
+                  : "-- Select Client --"
+              }
+              showQr={true}
+            />
           </div>
 
           <div>
