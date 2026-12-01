@@ -50,8 +50,8 @@ export default function AdminMemberships() {
   const loadData = async () => {
     try {
       const [clientsRes, memRes] = await Promise.all([
-        fetch("http://localhost:3000/admin/clients"),
-        fetch("http://localhost:3000/admin/memberships"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/clients"),
+        fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships"),
       ]);
       const clientsData = await clientsRes.json();
       const memData = await memRes.json();
@@ -80,8 +80,8 @@ export default function AdminMemberships() {
     setIsSubmitting(true);
     try {
       const url = editingId
-        ? `http://localhost:3000/admin/memberships/${editingId}`
-        : "http://localhost:3000/admin/memberships";
+        ? `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships/${editingId}`
+        : "[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships";
       const method = editingId ? "PUT" : "POST";
 
       const payload = {

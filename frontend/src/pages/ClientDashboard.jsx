@@ -6,6 +6,8 @@ import ClientAppointments from "../components/ClientAppointments";
 import ClientFitnessProgress from "../components/ClientFitnessProgress";
 import ClientNotifications from "../components/ClientNotifications";
 
+const API_BASE_URL = "https://marked-plants-default-deutschland.trycloudflare.com";
+
 const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
   const [activeTab, setActiveTab] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -23,7 +25,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
     try {
       // 2.2.1 Display membership information
       const memRes = await fetch(
-        `http://localhost:3000/client/membership/${client.client_id}`
+        `${API_BASE_URL}/client/membership/${client.client_id}`
       );
       if (memRes.ok) {
         const memJson = await memRes.json();
@@ -34,7 +36,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
 
       // 2.2.2 Generate and display individual QR code
       const qrRes = await fetch(
-        `http://localhost:3000/client/qr/${client.client_id}`
+        `${API_BASE_URL}/client/qr/${client.client_id}`
       );
       if (qrRes.ok) {
         const qrJson = await qrRes.json();
@@ -42,7 +44,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
       }
 
       // 2.3.1 Display trainer availability
-      const availRes = await fetch("http://localhost:3000/client/availability");
+      const availRes = await fetch(`${API_BASE_URL}/client/availability`);
       if (availRes.ok) {
         const availJson = await availRes.json();
         setSlots(Array.isArray(availJson) ? availJson : []);
@@ -50,7 +52,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
 
       // 2.3.3 Display appointment status
       const apptRes = await fetch(
-        `http://localhost:3000/client/appointments/${client.client_id}`
+        `${API_BASE_URL}/client/appointments/${client.client_id}`
       );
       if (apptRes.ok) {
         const apptJson = await apptRes.json();
@@ -59,7 +61,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
 
       // 2.4.1 Display fitness progress records
       const progRes = await fetch(
-        `http://localhost:3000/client/progress/${client.client_id}`
+        `${API_BASE_URL}/client/progress/${client.client_id}`
       );
       if (progRes.ok) {
         const progJson = await progRes.json();
@@ -69,7 +71,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
       // 2.5.1 Implement client notifications
       if (client.user_id) {
         const notifRes = await fetch(
-          `http://localhost:3000/client/notifications/${client.user_id}`
+          `${API_BASE_URL}/client/notifications/${client.user_id}`
         );
         if (notifRes.ok) {
           const notifJson = await notifRes.json();
@@ -88,7 +90,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
   // 2.1.1 Implement client logout
   const handleLogoutClick = async () => {
     try {
-      await fetch("http://localhost:3000/client/logout", { method: "POST" });
+      await fetch(`${API_BASE_URL}/client/logout`, { method: "POST" });
     } catch (err) {
       console.error("Logout request error:", err);
     }

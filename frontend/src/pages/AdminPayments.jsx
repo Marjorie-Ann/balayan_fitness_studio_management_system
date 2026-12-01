@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import SearchableClientSelect from "../components/SearchableClientSelect";
 
+const API_BASE_URL = "https://gary-medieval-buses-towers.trycloudflare.com";
+
 const PLAN_PRICES = {
   Weekly: 300,
   Monthly: 1000,
@@ -22,9 +24,9 @@ export default function AdminPayments() {
   const loadData = async () => {
     try {
       const [cRes, mRes, pRes] = await Promise.all([
-        fetch("http://localhost:3000/admin/clients"),
-        fetch("http://localhost:3000/admin/memberships"),
-        fetch("http://localhost:3000/admin/payments"),
+        fetch(`${API_BASE_URL}/admin/clients`),
+        fetch(`${API_BASE_URL}/admin/memberships`),
+        fetch(`${API_BASE_URL}/admin/payments`),
       ]);
       const cData = await cRes.json();
       const mData = await mRes.json();
@@ -167,8 +169,8 @@ export default function AdminPayments() {
     try {
       const isEditing = !!editingPayment;
       const url = isEditing
-        ? `http://localhost:3000/admin/payments/${editingPayment.payment_id}`
-        : "http://localhost:3000/admin/payments";
+        ? `${API_BASE_URL}/admin/payments/${editingPayment.payment_id}`
+        : `${API_BASE_URL}/admin/payments`;
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -207,6 +209,24 @@ export default function AdminPayments() {
 
       setEditingPayment(null);
       setForm({ client_id: "", membership_id: "", amount: "", cash_received: false });
+      loadData();
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    }
+  };
+
+  const handleConfirmPaid = async (paymentId) => {
+    setMessage({ type: "", text: "" });
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/payments/${paymentId}/confirm`, {
+        method: "PATCH",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to confirm payment.");
+      if (editingPayment?.payment_id === paymentId) {
+        cancelEdit();
+      }
+      setMessage({ type: "success", text: data.message || "Payment confirmed as Paid." });
       loadData();
     } catch (err) {
       setMessage({ type: "error", text: err.message });
@@ -397,7 +417,7 @@ export default function AdminPayments() {
           </div>
         </form>
       </div>
-      
+
       {/* Payment History Table */}
       <div style={{ ...cardStyle, marginTop: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "10px", flexWrap: "wrap" }}>
