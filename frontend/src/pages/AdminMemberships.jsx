@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import SearchableClientSelect from "../components/SearchableClientSelect";
 
 const getTodayString = () => {
   const now = new Date();
@@ -40,6 +41,7 @@ export default function AdminMemberships() {
   });
   const [editingId, setEditingId] = useState(null);
   const [editingClientName, setEditingClientName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const formCardRef = useRef(null);
 
@@ -66,7 +68,16 @@ export default function AdminMemberships() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setMessage({ type: "", text: "" });
+
+    if (!editingId && !form.client_id) {
+      setMessage({ type: "error", text: "Please select a client first." });
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       const url = editingId
         ? `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships/${editingId}`
@@ -95,10 +106,20 @@ export default function AdminMemberships() {
       loadData();
     } catch (err) {
       setMessage({ type: "error", text: err.message });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleEdit = (m) => {
+    if (m.account_status === "Inactive") {
+      setMessage({
+        type: "error",
+        text: `Cannot edit membership because ${m.full_name}'s account is inactive.`,
+      });
+      return;
+    }
+
     setMessage({ type: "", text: "" });
     const normalizedType = ["Weekly", "Monthly", "Yearly"].includes(m.membership_type)
       ? m.membership_type
@@ -139,34 +160,41 @@ export default function AdminMemberships() {
     setSearchQuery("");
   };
 
-  const filteredMemberships = memberships.filter((m) => {
-    if (statusFilter && String(m.status || "").toLowerCase() !== statusFilter.toLowerCase()) {
-      return false;
-    }
+  const filteredMemberships = memberships
+    .filter((m) => {
+      if (statusFilter && String(m.status || "").toLowerCase() !== statusFilter.toLowerCase()) {
+        return false;
+      }
 
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
 
-    const startStr = m.start_date ? String(m.start_date).slice(0, 10) : "";
-    const expStr = m.expiration_date ? String(m.expiration_date).slice(0, 10) : "";
+      const startStr = m.start_date ? String(m.start_date).slice(0, 10) : "";
+      const expStr = m.expiration_date ? String(m.expiration_date).slice(0, 10) : "";
 
-    const searchableText = [
-      m.full_name,
-      m.membership_type,
-      startStr,
-      expStr,
-      m.status,
-    ]
-      .filter((v) => v !== null && v !== undefined)
-      .join(" ")
-      .toLowerCase();
+      const searchableText = [
+        m.full_name,
+        m.account_status,
+        m.membership_type,
+        startStr,
+        expStr,
+        m.status,
+      ]
+        .filter((v) => v !== null && v !== undefined)
+        .join(" ")
+        .toLowerCase();
 
-    return searchableText.includes(q);
-  });
+      return searchableText.includes(q);
+    })
+    .sort((a, b) => {
+      const aInactive = a.account_status === "Inactive" ? 1 : 0;
+      const bInactive = b.account_status === "Inactive" ? 1 : 0;
+      return aInactive - bInactive;
+    });
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontSize: "24px" }}>Membership Management</h1>
+      <h1 style={{ marginTop: 0, fontSize: "24px", color: "#1f2226" }}>Membership Management</h1>
 
       {message.text && (
         <div style={{
@@ -182,10 +210,10 @@ export default function AdminMemberships() {
         ref={formCardRef}
         style={{
           ...cardStyle,
-          border: editingId ? "2px solid #2563eb" : "1px solid transparent",
+          border: editingId ? "2px solid #c59b27" : "1px solid #e5e0d5",
         }}
       >
-        <h3 style={{ marginTop: 0 }}>
+        <h3 style={{ marginTop: 0, color: "#1f2226" }}>
           {editingId
             ? `Update Membership #${editingId}${editingClientName ? ` — ${editingClientName}` : ""}`
             : "Assign New Membership"}
@@ -193,18 +221,14 @@ export default function AdminMemberships() {
         <form onSubmit={handleSubmit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px", alignItems: "end" }}>
           <div>
             <label style={labelStyle}>Client</label>
-            <select
-              style={{ ...inputStyle, width: "100%" }}
+            <SearchableClientSelect
+              clients={clients}
               value={form.client_id}
-              onChange={(e) => setForm({ ...form, client_id: e.target.value })}
-              disabled={!!editingId}
-              required={!editingId}
-            >
-              <option value="">{editingId && editingClientName ? editingClientName : "-- Select Client --"}</option>
-              {clients.map((c) => (
-                <option key={c.client_id} value={String(c.client_id)}>{c.full_name} ({c.qr_code})</option>
-              ))}
-            </select>
+              onChange={(clientId) => setForm({ ...form, client_id: clientId })}
+              disabled={!!editingId || isSubmitting}
+              placeholder={editingId && editingClientName ? editingClientName : "-- Select Client --"}
+              showQr={true}
+            />
           </div>
 
           <div>
@@ -213,6 +237,7 @@ export default function AdminMemberships() {
               style={{ ...inputStyle, width: "100%" }}
               value={form.membership_type}
               onChange={(e) => setForm({ ...form, membership_type: e.target.value })}
+              disabled={isSubmitting}
               required
             >
               <option value="Weekly">Weekly (7 Days)</option>
@@ -228,25 +253,37 @@ export default function AdminMemberships() {
               type="date"
               value={form.start_date}
               onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              disabled={isSubmitting}
               required
             />
           </div>
 
-          <div style={{ background: "#f3f4f6", padding: "9px 12px", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
-            <span style={{ display: "block", fontSize: "11px", color: "#6b7280", fontWeight: "600" }}>
+          <div style={{ background: "#faf8f3", padding: "9px 12px", borderRadius: "8px", border: "1px solid #e2d8be" }}>
+            <span style={{ display: "block", fontSize: "11px", color: "#9a7416", fontWeight: "600" }}>
               Auto Expiration Date
             </span>
-            <strong style={{ fontSize: "14px", color: "#111827" }}>
+            <strong style={{ fontSize: "14px", color: "#1f2226" }}>
               {computedExpiration || "-"}
             </strong>
           </div>
 
           <div style={{ display: "flex", gap: "8px" }}>
-            <button type="submit" style={btnPrimary}>{editingId ? "Update" : "Assign"}</button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{
+                ...btnPrimary,
+                opacity: isSubmitting ? 0.6 : 1,
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+              }}
+            >
+              {isSubmitting ? "Saving..." : editingId ? "Update" : "Assign"}
+            </button>
             {editingId && (
               <button
                 type="button"
                 onClick={cancelEdit}
+                disabled={isSubmitting}
                 style={btnCancel}
               >
                 Cancel
@@ -259,7 +296,7 @@ export default function AdminMemberships() {
       <div style={{ ...cardStyle, marginTop: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", gap: "10px", flexWrap: "wrap" }}>
           <div>
-            <h3 style={{ margin: 0 }}>Membership Records</h3>
+            <h3 style={{ margin: 0, color: "#1f2226" }}>Membership Records</h3>
             <small style={{ color: "#6b7280" }}>
               Showing {filteredMemberships.length} of {memberships.length} records
             </small>
@@ -269,7 +306,7 @@ export default function AdminMemberships() {
             <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
               <input
                 type="text"
-                style={{ ...inputStyle, width: "240px", background: "#fff", color: "#111827" }}
+                style={{ ...inputStyle, width: "240px", background: "#fff", color: "#1f2937" }}
                 placeholder="Search client, plan, date..."
                 value={searchInput}
                 onChange={(e) => {
@@ -306,42 +343,83 @@ export default function AdminMemberships() {
         <div style={{ overflowX: "auto" }}>
           <table style={tableStyle}>
             <thead>
-              <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                <th style={thTd}>Client</th>
-                <th style={thTd}>Plan Type</th>
-                <th style={thTd}>Start Date</th>
-                <th style={thTd}>Expiration Date</th>
-                <th style={thTd}>Status</th>
-                <th style={thTd}>Action</th>
+              <tr style={{ background: "#faf8f3", textAlign: "left", borderBottom: "2px solid #e2d8be" }}>
+                <th style={{ ...thTd, color: "#9a7416" }}>Client</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Plan Type</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Start Date</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Expiration Date</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Status</th>
+                <th style={{ ...thTd, color: "#9a7416" }}>Action</th>
               </tr>
             </thead>
             <tbody>
-              {filteredMemberships.map((m) => (
-                <tr
-                  key={m.membership_id}
-                  style={{
-                    borderTop: "1px solid #e5e7eb",
-                    background: editingId === m.membership_id ? "#eff6ff" : "transparent",
-                  }}
-                >
-                  <td style={thTd}>{m.full_name}</td>
-                  <td style={thTd}>{m.membership_type}</td>
-                  <td style={thTd}>{String(m.start_date).slice(0, 10)}</td>
-                  <td style={thTd}>{String(m.expiration_date).slice(0, 10)}</td>
-                  <td style={thTd}>
-                    <span style={{
-                      padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
-                      background: m.status === "Active" ? "#dcfce7" : "#fee2e2",
-                      color: m.status === "Active" ? "#166534" : "#991b1b"
-                    }}>
-                      {m.status}
-                    </span>
-                  </td>
-                  <td style={thTd}>
-                    <button type="button" onClick={() => handleEdit(m)} style={btnSmallBlue}>Edit</button>
-                  </td>
-                </tr>
-              ))}
+              {filteredMemberships.map((m) => {
+                const isAccountInactive = m.account_status === "Inactive";
+                return (
+                  <tr
+                    key={m.membership_id}
+                    style={{
+                      borderTop: "1px solid #efece4",
+                      background: isAccountInactive
+                        ? "#f9fafb"
+                        : editingId === m.membership_id
+                        ? "#fcfaf3"
+                        : "transparent",
+                      opacity: isAccountInactive ? 0.62 : 1,
+                    }}
+                  >
+                    <td style={thTd}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span style={{ fontWeight: isAccountInactive ? "400" : "500" }}>
+                          {m.full_name}
+                        </span>
+                        {isAccountInactive && (
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              fontSize: "11px",
+                              fontWeight: "600",
+                              background: "#fee2e2",
+                              color: "#991b1b",
+                            }}
+                          >
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td style={thTd}>{m.membership_type}</td>
+                    <td style={thTd}>{String(m.start_date).slice(0, 10)}</td>
+                    <td style={thTd}>{String(m.expiration_date).slice(0, 10)}</td>
+                    <td style={thTd}>
+                      <span style={{
+                        padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
+                        background: m.status === "Active" ? "#dcfce7" : "#fee2e2",
+                        color: m.status === "Active" ? "#166534" : "#991b1b"
+                      }}>
+                        {m.status}
+                      </span>
+                    </td>
+                    <td style={thTd}>
+                      {isAccountInactive ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="Account is inactive"
+                          style={btnDisabled}
+                        >
+                          Locked
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => handleEdit(m)} style={btnSmallBlue}>
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredMemberships.length === 0 && (
                 <tr><td colSpan="6" style={{ ...thTd, textAlign: "center", color: "#6b7280" }}>No memberships found.</td></tr>
               )}
@@ -353,11 +431,12 @@ export default function AdminMemberships() {
   );
 }
 
-const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
+const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", border: "1px solid #e5e0d5", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" };
 const labelStyle = { display: "block", fontSize: "12px", fontWeight: "600", color: "#374151", marginBottom: "4px" };
-const inputStyle = { padding: "10px", border: "1px solid #d1d5db", borderRadius: "8px", fontSize: "14px" };
-const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const btnCancel = { padding: "10px 14px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const btnSmallBlue = { padding: "5px 10px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
+const inputStyle = { padding: "10px", border: "1px solid #d1ccc0", borderRadius: "8px", fontSize: "14px", color: "#1f2937" };
+const btnPrimary = { padding: "10px 16px", background: "#c59b27", color: "#181a1d", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const btnCancel = { padding: "10px 14px", background: "#efece4", color: "#374151", border: "1px solid #e2ddd2", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const btnSmallBlue = { padding: "5px 10px", background: "#1f2226", color: "#e5c158", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnDisabled = { padding: "5px 10px", background: "#e5e7eb", color: "#6b7280", border: "1px solid #d1d5db", borderRadius: "6px", cursor: "not-allowed", fontSize: "12px", fontWeight: "600" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
 const thTd = { padding: "10px 12px" };

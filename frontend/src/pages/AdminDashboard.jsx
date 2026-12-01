@@ -80,28 +80,32 @@ export default function AdminDashboard({ onNavigate }) {
       key: "members",
       label: "Total Registered Members",
       value: summary.totalRegisteredMembers,
-      color: "#2563eb",
+      accent: "#b48817",
+      textAccent: "#856208",
       hint: "Click to view all registered members",
     },
     {
       key: "active",
       label: "Active Memberships",
       value: summary.activeMemberships,
-      color: "#16a34a",
+      accent: "#15803d",
+      textAccent: "#166534",
       hint: "Click to view active plans",
     },
     {
       key: "expired",
       label: "Expired Memberships",
       value: summary.expiredMemberships,
-      color: "#dc2626",
+      accent: "#b91c1c",
+      textAccent: "#991b1b",
       hint: "Click to view expired plans",
     },
     {
       key: "attendance",
       label: "Today's Attendance",
       value: summary.todayAttendance,
-      color: "#9333ea",
+      accent: "#334155",
+      textAccent: "#1e293b",
       hint: "Click to view today's check-ins",
     },
   ];
@@ -117,8 +121,8 @@ export default function AdminDashboard({ onNavigate }) {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "24px" }}>Dashboard Overview</h1>
-          <p style={{ margin: "4px 0 0", color: "#6b7280" }}>Balayan Fitness Studio Management Summary</p>
+          <h1 style={{ margin: 0, fontSize: "24px", color: "#18181b" }}>Dashboard Overview</h1>
+          <p style={{ margin: "4px 0 0", color: "#52525b" }}>Balayan Fitness Studio Management Summary</p>
         </div>
         <button
           onClick={() => {
@@ -134,7 +138,7 @@ export default function AdminDashboard({ onNavigate }) {
       {error && <div style={alertError}>{error}</div>}
 
       {loading ? (
-        <p>Loading dashboard data...</p>
+        <p style={{ color: "#3f3f46" }}>Loading dashboard data...</p>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "24px" }}>
           {cards.map((card) => {
@@ -144,21 +148,21 @@ export default function AdminDashboard({ onNavigate }) {
                 key={card.key}
                 onClick={() => handleCardClick(card.key)}
                 style={{
-                  background: isSelected ? "#eff6ff" : "#fff",
+                  background: isSelected ? "#fbf9f3" : "#ffffff",
                   padding: "20px",
                   borderRadius: "12px",
-                  borderLeft: `6px solid ${card.color}`,
-                  borderTop: isSelected ? `2px solid ${card.color}` : "2px solid transparent",
-                  borderRight: isSelected ? `2px solid ${card.color}` : "2px solid transparent",
-                  borderBottom: isSelected ? `2px solid ${card.color}` : "2px solid transparent",
-                  boxShadow: isSelected ? "0 6px 16px rgba(37, 99, 235, 0.15)" : "0 1px 3px rgba(0,0,0,0.08)",
+                  borderLeft: `5px solid ${card.accent}`,
+                  borderTop: isSelected ? `1.5px solid ${card.accent}` : "1px solid #e4e0d5",
+                  borderRight: isSelected ? `1.5px solid ${card.accent}` : "1px solid #e4e0d5",
+                  borderBottom: isSelected ? `1.5px solid ${card.accent}` : "1px solid #e4e0d5",
+                  boxShadow: isSelected ? "0 6px 14px rgba(24, 24, 27, 0.08)" : "0 1px 4px rgba(0,0,0,0.04)",
                   cursor: "pointer",
                   transition: "all 0.15s ease",
                 }}
               >
-                <p style={{ margin: 0, fontSize: "13px", color: "#6b7280", fontWeight: "600" }}>{card.label}</p>
-                <h2 style={{ margin: "10px 0 6px", fontSize: "32px", color: "#111827" }}>{card.value}</h2>
-                <span style={{ fontSize: "12px", color: card.color, fontWeight: "600" }}>
+                <p style={{ margin: 0, fontSize: "13px", color: "#52525b", fontWeight: "600" }}>{card.label}</p>
+                <h2 style={{ margin: "10px 0 6px", fontSize: "32px", color: "#18181b" }}>{card.value}</h2>
+                <span style={{ fontSize: "12px", color: card.textAccent, fontWeight: "600" }}>
                   {isSelected ? "▲ Hide details" : `▼ ${card.hint}`}
                 </span>
               </div>
@@ -169,48 +173,48 @@ export default function AdminDashboard({ onNavigate }) {
 
       {/* Interactive Details Panel kapag may pinindot na Box */}
       {selectedCard && (
-        <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 2px 8px rgba(0,0,0,0.08)", marginBottom: "24px" }}>
+        <div style={{ background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e4e0d5", boxShadow: "0 2px 8px rgba(0,0,0,0.05)", marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-            <h3 style={{ margin: 0, fontSize: "18px" }}>{cardTitles[selectedCard]}</h3>
+            <h3 style={{ margin: 0, fontSize: "18px", color: "#18181b" }}>{cardTitles[selectedCard]}</h3>
             <div style={{ display: "flex", gap: "8px" }}>
               {selectedCard === "members" && (
-                <button onClick={() => onNavigate("accounts")} style={btnSmallBlue}>Manage Accounts →</button>
+                <button onClick={() => onNavigate("accounts")} style={btnSmallDark}>Manage Accounts →</button>
               )}
               {(selectedCard === "active" || selectedCard === "expired") && (
-                <button onClick={() => onNavigate("memberships")} style={btnSmallBlue}>Manage Memberships →</button>
+                <button onClick={() => onNavigate("memberships")} style={btnSmallDark}>Manage Memberships →</button>
               )}
               {selectedCard === "attendance" && (
-                <button onClick={() => onNavigate("attendance")} style={btnSmallBlue}>Open QR Scanner →</button>
+                <button onClick={() => onNavigate("attendance")} style={btnSmallDark}>Open QR Scanner →</button>
               )}
               <button onClick={() => setSelectedCard(null)} style={btnSmallGray}>Close</button>
             </div>
           </div>
 
           {detailLoading ? (
-            <p style={{ color: "#6b7280" }}>Loading records...</p>
+            <p style={{ color: "#52525b" }}>Loading records...</p>
           ) : detailList.length === 0 ? (
-            <p style={{ color: "#6b7280", margin: 0 }}>No records found in this category.</p>
+            <p style={{ color: "#52525b", margin: 0 }}>No records found in this category.</p>
           ) : (
             <div style={{ overflowX: "auto" }}>
               {selectedCard === "members" && (
                 <table style={tableStyle}>
                   <thead>
-                    <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                      <th style={thTd}>Full Name</th>
-                      <th style={thTd}>Username</th>
-                      <th style={thTd}>Email</th>
-                      <th style={thTd}>Contact</th>
-                      <th style={thTd}>QR Code</th>
+                    <tr style={{ background: "#f7f5ef", textAlign: "left", borderBottom: "2px solid #dfd7c2" }}>
+                      <th style={{ ...thTd, color: "#785706" }}>Full Name</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Username</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Email</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Contact</th>
+                      <th style={{ ...thTd, color: "#785706" }}>QR Code</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detailList.map((m) => (
-                      <tr key={m.client_id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                        <td style={thTd}><strong>{m.full_name}</strong></td>
+                      <tr key={m.client_id} style={{ borderTop: "1px solid #ece8de", color: "#27272a" }}>
+                        <td style={thTd}><strong style={{ color: "#18181b" }}>{m.full_name}</strong></td>
                         <td style={thTd}>{m.username}</td>
                         <td style={thTd}>{m.email || "-"}</td>
                         <td style={thTd}>{m.contact_number || "-"}</td>
-                        <td style={thTd}><code>{m.qr_code}</code></td>
+                        <td style={thTd}><code style={{ color: "#3f3f46", background: "#f4f3ef", padding: "2px 6px", borderRadius: "4px" }}>{m.qr_code}</code></td>
                       </tr>
                     ))}
                   </tbody>
@@ -220,18 +224,18 @@ export default function AdminDashboard({ onNavigate }) {
               {(selectedCard === "active" || selectedCard === "expired") && (
                 <table style={tableStyle}>
                   <thead>
-                    <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                      <th style={thTd}>Client Name</th>
-                      <th style={thTd}>Plan Type</th>
-                      <th style={thTd}>Start Date</th>
-                      <th style={thTd}>Expiration Date</th>
-                      <th style={thTd}>Status</th>
+                    <tr style={{ background: "#f7f5ef", textAlign: "left", borderBottom: "2px solid #dfd7c2" }}>
+                      <th style={{ ...thTd, color: "#785706" }}>Client Name</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Plan Type</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Start Date</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Expiration Date</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detailList.map((item) => (
-                      <tr key={item.membership_id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                        <td style={thTd}><strong>{item.full_name}</strong></td>
+                      <tr key={item.membership_id} style={{ borderTop: "1px solid #ece8de", color: "#27272a" }}>
+                        <td style={thTd}><strong style={{ color: "#18181b" }}>{item.full_name}</strong></td>
                         <td style={thTd}>{item.membership_type}</td>
                         <td style={thTd}>{String(item.start_date).slice(0, 10)}</td>
                         <td style={thTd}>{String(item.expiration_date).slice(0, 10)}</td>
@@ -253,18 +257,18 @@ export default function AdminDashboard({ onNavigate }) {
               {selectedCard === "attendance" && (
                 <table style={tableStyle}>
                   <thead>
-                    <tr style={{ background: "#f9fafb", textAlign: "left" }}>
-                      <th style={thTd}>Time In</th>
-                      <th style={thTd}>Client Name</th>
-                      <th style={thTd}>QR Code</th>
+                    <tr style={{ background: "#f7f5ef", textAlign: "left", borderBottom: "2px solid #dfd7c2" }}>
+                      <th style={{ ...thTd, color: "#785706" }}>Time In</th>
+                      <th style={{ ...thTd, color: "#785706" }}>Client Name</th>
+                      <th style={{ ...thTd, color: "#785706" }}>QR Code</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detailList.map((log) => (
-                      <tr key={log.attendance_id} style={{ borderTop: "1px solid #e5e7eb" }}>
-                        <td style={thTd}><strong>{log.time_in}</strong></td>
+                      <tr key={log.attendance_id} style={{ borderTop: "1px solid #ece8de", color: "#27272a" }}>
+                        <td style={thTd}><strong style={{ color: "#18181b" }}>{log.time_in}</strong></td>
                         <td style={thTd}>{log.full_name}</td>
-                        <td style={thTd}><code>{log.qr_code}</code></td>
+                        <td style={thTd}><code style={{ color: "#3f3f46", background: "#f4f3ef", padding: "2px 6px", borderRadius: "4px" }}>{log.qr_code}</code></td>
                       </tr>
                     ))}
                   </tbody>
@@ -276,23 +280,24 @@ export default function AdminDashboard({ onNavigate }) {
       )}
 
       {/* Quick Actions */}
-      <div style={{ background: "#fff", padding: "20px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }}>
-        <h3 style={{ marginTop: 0 }}>Quick Actions</h3>
+      <div style={{ background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e4e0d5", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+        <h3 style={{ marginTop: 0, color: "#18181b" }}>Quick Actions</h3>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
           <button onClick={() => onNavigate("accounts")} style={btnPrimary}>+ Create Client / Trainer Account</button>
           <button onClick={() => onNavigate("memberships")} style={btnPrimary}>+ Assign Membership</button>
           <button onClick={() => onNavigate("payments")} style={btnPrimary}>+ Record Cash Payment</button>
-          <button onClick={() => onNavigate("attendance")} style={{ ...btnPrimary, background: "#16a34a" }}>Scan QR Attendance</button>
+          <button onClick={() => onNavigate("attendance")} style={btnScanner}>Scan QR Attendance</button>
         </div>
       </div>
     </div>
   );
 }
 
-const btnPrimary = { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
-const btnSecondary = { padding: "8px 14px", background: "#fff", border: "1px solid #d1d5db", borderRadius: "8px", cursor: "pointer" };
-const btnSmallBlue = { padding: "6px 12px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
-const btnSmallGray = { padding: "6px 12px", background: "#e5e7eb", color: "#111827", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px" };
+const btnPrimary = { padding: "10px 16px", background: "#d4a72c", color: "#18181b", border: "1px solid #b88e1d", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const btnScanner = { padding: "10px 16px", background: "#1f2226", color: "#f5d061", border: "1px solid #c59b27", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const btnSecondary = { padding: "8px 14px", background: "#ffffff", color: "#27272a", border: "1px solid #d4cfc3", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
+const btnSmallDark = { padding: "6px 12px", background: "#1f2226", color: "#f5d061", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallGray = { padding: "6px 12px", background: "#ece8de", color: "#27272a", border: "1px solid #d8d2c5", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const alertError = { background: "#fee2e2", color: "#991b1b", padding: "12px", borderRadius: "8px", marginBottom: "16px" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
 const thTd = { padding: "10px 12px" };

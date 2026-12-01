@@ -126,6 +126,21 @@ export default function AdminPayments() {
     setForm({ client_id: "", membership_id: "", amount: "", cash_received: false });
   };
 
+  const handleConfirmPaid = async (paymentId) => {
+    setMessage({ type: "", text: "" });
+    try {
+      const res = await fetch(`http://localhost:3000/admin/payments/${paymentId}/confirm`, {
+        method: "PATCH",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to confirm payment.");
+      setMessage({ type: "success", text: data.message || "Payment confirmed as Paid." });
+      loadData();
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    }
+  };
+
   const handleRecord = async (e) => {
     e.preventDefault();
     setMessage({ type: "", text: "" });

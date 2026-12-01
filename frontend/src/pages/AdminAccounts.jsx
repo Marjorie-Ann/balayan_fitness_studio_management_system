@@ -250,6 +250,38 @@ export default function AdminAccounts() {
       return Number(b.user_id || 0) - Number(a.user_id || 0);
     });
 
+  const filteredUsers = users
+    .filter((u) => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+
+      const searchableText = [
+        u.role,
+        u.account_status,
+        u.full_name,
+        u.username,
+        u.email,
+        u.contact_number,
+        u.qr_code,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return searchableText.includes(q);
+    })
+    .sort((a, b) => {
+      const aRole = ROLE_PRIORITY[a.role] || 4;
+      const bRole = ROLE_PRIORITY[b.role] || 4;
+      if (aRole !== bRole) return aRole - bRole;
+
+      const aInactive = a.account_status === "Inactive" ? 1 : 0;
+      const bInactive = b.account_status === "Inactive" ? 1 : 0;
+      if (aInactive !== bInactive) return aInactive - bInactive;
+
+      return Number(b.user_id || 0) - Number(a.user_id || 0);
+    });
+    
   return (
     <div>
       <h1 style={{ marginTop: 0, fontSize: "24px", color: "#1f2226" }}>Account Creation & Management</h1>

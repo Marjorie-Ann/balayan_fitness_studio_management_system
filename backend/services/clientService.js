@@ -17,11 +17,18 @@ export const login = async (user) => {
 
     const client = existing[0];
 
-    if (client.account_status !== 'Active') {
+    if (client.role && String(client.role).trim().toLowerCase() !== 'client') {
+        throw new ValidationError("Access denied. This login is for client accounts only.", 403);
+    }
+
+    if (String(client.account_status || 'Active').trim().toLowerCase() !== 'active') {
         throw new ValidationError("Account is inactive. Please contact admin.", 403);
     }
 
-    const isCorrectPassword = await bcrypt.compare(user.password, client.password);
+    const isHashed = String(client.password).startsWith('$2');
+    const isCorrectPassword = isHashed
+        ? await bcrypt.compare(user.password, client.password)
+        : user.password === client.password;
 
     if (!isCorrectPassword) {
         throw new ValidationError("Invalid username or password", 400);

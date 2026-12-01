@@ -4,7 +4,12 @@ const db = pool;
 // ==================== DASHBOARD SUMMARY (1.1.1) ====================
 
 export const countRegisteredMembers = async () => {
-    const [rows] = await pool.query("SELECT COUNT(*) AS total FROM clients");
+    const [rows] = await pool.query(`
+        SELECT COUNT(*) AS total 
+        FROM clients c 
+        INNER JOIN users u ON c.user_id = u.user_id 
+        WHERE u.account_status = 'Active'
+    `);
     return rows[0].total;
 };
 
@@ -145,6 +150,7 @@ export const getAllClients = async () => {
             COALESCE(u.account_status, 'Active') AS account_status
         FROM clients c
         LEFT JOIN users u ON c.user_id = u.user_id
+        WHERE COALESCE(u.account_status, 'Active') = 'Active'
         ORDER BY c.full_name ASC
     `);
     return rows;
@@ -154,9 +160,16 @@ export const getAllClients = async () => {
 // 1.3 MEMBERSHIP MANAGEMENT
 // ==========================================
 
+
 // Check if client exists
 export const findClientById = async (clientId) => {
-    const [rows] = await db.query("SELECT * FROM clients WHERE client_id = ?", [clientId]);
+    const [rows] = await db.query(
+        `SELECT c.*, COALESCE(u.account_status, 'Active') AS account_status
+         FROM clients c
+         LEFT JOIN users u ON c.user_id = u.user_id
+         WHERE c.client_id = ?`,
+        [clientId]
+    );
     return rows[0];
 };
 
@@ -184,6 +197,28 @@ export const createMembership = async ({ client_id, membership_type, start_date,
     return result.insertId;
 };
 
+// Check kung may active o overlapping membership na ang client
+export const findOverlappingOrActiveMembership = async (clientId, startDate, expirationDate) => {
+    const [rows] = await db.query(
+        `SELECT 
+            membership_id,
+            membership_type,
+            DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
+            DATE_FORMAT(expiration_date, '%Y-%m-%d') AS expiration_date,
+            status
+         FROM memberships
+         WHERE client_id = ?
+           AND (
+               (status = 'Active' AND expiration_date >= CURDATE())
+               OR (start_date <= ? AND expiration_date >= ?)
+           )
+         ORDER BY expiration_date DESC
+         LIMIT 1`,
+        [clientId, expirationDate, startDate]
+    );
+    return rows[0];
+};
+
 // Get all memberships (with client info)
 export const getAllMemberships = async () => {
     const [rows] = await db.query(`
@@ -194,17 +229,20 @@ export const getAllMemberships = async () => {
             c.email,
             c.contact_number,
             c.qr_code,
+            COALESCE(u.account_status, 'Active') AS account_status,
             m.membership_type,
             DATE_FORMAT(m.start_date, '%Y-%m-%d') AS start_date,
             DATE_FORMAT(m.expiration_date, '%Y-%m-%d') AS expiration_date,
             m.status      
         FROM memberships m
         INNER JOIN clients c ON m.client_id = c.client_id
-        ORDER BY m.membership_id DESC
+        LEFT JOIN users u ON c.user_id = u.user_id
+        ORDER BY 
+            CASE WHEN COALESCE(u.account_status, 'Active') = 'Inactive' THEN 1 ELSE 0 END ASC,
+            m.membership_id DESC
     `);
     return rows;
 };
-
 // Find single membership by ID
 export const findMembershipById = async (membershipId) => {
     const [rows] = await db.query(
@@ -212,12 +250,14 @@ export const findMembershipById = async (membershipId) => {
             m.membership_id,
             m.client_id,
             c.full_name,
+            COALESCE(u.account_status, 'Active') AS account_status,
             m.membership_type,
             DATE_FORMAT(m.start_date, '%Y-%m-%d') AS start_date,
             DATE_FORMAT(m.expiration_date, '%Y-%m-%d') AS expiration_date,
             m.status
          FROM memberships m
          INNER JOIN clients c ON m.client_id = c.client_id
+         LEFT JOIN users u ON c.user_id = u.user_id
          WHERE m.membership_id = ?`,
         [membershipId]
     );
@@ -235,17 +275,37 @@ export const updateMembershipById = async (membershipId, { membership_type, star
     return result.affectedRows;
 };
 
+// Auto-renew an Expired membership when Paid in Cash Payments
+export const renewMembershipDates = async (membershipId, { start_date, expiration_date }) => {
+    const [result] = await db.query(
+        `UPDATE memberships
+         SET start_date = ?, expiration_date = ?, status = 'Active'
+         WHERE membership_id = ?`,
+        [start_date, expiration_date, membershipId]
+    );
+    return result.affectedRows;
+};
+
 export const getAllUsers = async () => {
     const [rows] = await db.query(`
         SELECT 
             u.user_id, u.username, u.role, u.account_status,
+            c.client_id, c.qr_code,
             COALESCE(c.full_name, t.full_name, 'System Admin') AS full_name,
             COALESCE(c.email, t.email) AS email,
             COALESCE(c.contact_number, t.contact_number) AS contact_number
         FROM users u
         LEFT JOIN clients c ON u.user_id = c.user_id
         LEFT JOIN trainers t ON u.user_id = t.user_id
-        ORDER BY u.user_id DESC
+        ORDER BY 
+            CASE u.role
+                WHEN 'Client' THEN 1
+                WHEN 'Trainer' THEN 2
+                WHEN 'Admin' THEN 3
+                ELSE 4
+            END ASC,
+            CASE WHEN COALESCE(u.account_status, 'Active') = 'Inactive' THEN 1 ELSE 0 END ASC,
+            u.user_id DESC
     `);
     return rows;
 };
@@ -256,7 +316,12 @@ export const findUserById = async (userId) => {
 };
 
 export const deleteUserById = async (userId) => {
-    const [result] = await db.query("DELETE FROM users WHERE user_id = ?", [userId]);
+    const [result] = await db.query(
+        `UPDATE users 
+         SET account_status = IF(account_status = 'Active', 'Inactive', 'Active') 
+         WHERE user_id = ?`,
+        [userId]
+    );
     return result.affectedRows;
 };
 
@@ -309,6 +374,7 @@ export const getAllPayments = async ({ search, date, status } = {}) => {
             c.full_name,
             c.email,
             c.contact_number,
+            COALESCE(u.account_status, 'Active') AS account_status,
             p.membership_id,
             m.membership_type,
             p.amount,
@@ -317,6 +383,7 @@ export const getAllPayments = async ({ search, date, status } = {}) => {
             DATE_FORMAT(p.payment_date, '%Y-%m-%d %H:%i:%s') AS payment_date
         FROM payments p
         INNER JOIN clients c ON p.client_id = c.client_id
+        LEFT JOIN users u ON c.user_id = u.user_id
         LEFT JOIN memberships m ON p.membership_id = m.membership_id
         WHERE 1=1
     `;
@@ -509,11 +576,13 @@ export const getAllAttendance = async ({ search, date } = {}) => {
             c.email,
             c.contact_number,
             c.qr_code,
+            COALESCE(u.account_status, 'Active') AS account_status,
             DATE_FORMAT(a.attendance_date, '%Y-%m-%d') AS attendance_date,
             TIME_FORMAT(a.time_in, '%H:%i:%s') AS time_in,
             DATE_FORMAT(a.time_in, '%h:%i %p') AS formatted_time
         FROM attendance a
         INNER JOIN clients c ON a.client_id = c.client_id
+        LEFT JOIN users u ON c.user_id = u.user_id
         WHERE 1=1
     `;
     const params = [];
