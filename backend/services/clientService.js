@@ -80,7 +80,7 @@ export const changePassword = async (data) => {
     return "Password updated successfully";
 };
 
-// 2.2.1 Display membership information
+// 2.2.1 Membership information
 export const getMembership = async (clientId) => {
     const memberships = await clientModel.findMembershipByClientId(clientId);
 
@@ -91,7 +91,7 @@ export const getMembership = async (clientId) => {
     return memberships;
 };
 
-// 2.2.2 Generate and display individual QR code
+// 2.2.2 Individual QR code
 export const getQrCode = async (clientId) => {
     const client = await clientModel.findClientQrById(clientId);
 
@@ -102,13 +102,14 @@ export const getQrCode = async (clientId) => {
     return client[0];
 };
 
-// 2.3.1 Display trainer availability
-export const getTrainerAvailability = async () => {
-    const slots = await clientModel.fetchAvailableTrainerSlots();
+// 2.3.1 Trainer availability
+export const getTrainerAvailability = async (clientId = null) => {
+    await clientModel.autoRejectExpiredPendingAppointments();
+    const slots = await clientModel.fetchAvailableTrainerSlots(clientId);
     return slots;
 };
 
-// 2.3.2 Implement appointment request
+// 2.3.2 Appointment request
 export const requestAppointment = async (data) => {
     if (!data.client_id || !data.availability_id) {
         throw new ValidationError("Client ID and availability slot are required", 400);
@@ -142,8 +143,9 @@ export const requestAppointment = async (data) => {
     return appointmentId;
 };
 
-// 2.3.3 Display appointment status and schedule change request (Updated with validation checks)
+// 2.3.3 Appointment status, schedule change request, and cancellation
 export const getAppointments = async (clientId) => {
+    await clientModel.autoRejectExpiredPendingAppointments();
     const appointments = await clientModel.findAppointmentsByClientId(clientId);
     return appointments;
 };
@@ -153,13 +155,15 @@ export const requestScheduleChange = async (data) => {
         throw new ValidationError("Appointment ID and new schedule slot are required", 400);
     }
 
+    await clientModel.autoRejectExpiredPendingAppointments();
+
     const appointment = await clientModel.findAppointmentById(data.appointment_id);
     if (appointment.length === 0) {
         throw new ValidationError("Appointment not found", 404);
     }
 
-    if (appointment[0].status === 'Rejected') {
-        throw new ValidationError("Cannot request a schedule change for a rejected appointment", 400);
+    if (appointment[0].appointment_status !== 'Accepted') {
+        throw new ValidationError("Schedule change is only allowed after the trainer accepts your appointment", 400);
     }
 
     if (appointment[0].change_request_status === 'Pending') {
@@ -171,17 +175,40 @@ export const requestScheduleChange = async (data) => {
         throw new ValidationError("Requested new time slot is not available", 400);
     }
 
+    if (newSlot[0].trainer_id !== appointment[0].trainer_id) {
+        throw new ValidationError("Schedule change must be within the same trainer's available slots", 400);
+    }
+
     const updated = await clientModel.updateScheduleChangeRequest(data.appointment_id, data.requested_new_availability_id);
     return updated;
 };
 
-// 2.4.1 Display fitness progress records
+export const cancelAppointment = async (appointmentId) => {
+    if (!appointmentId) {
+        throw new ValidationError("Appointment ID is required", 400);
+    }
+
+    const appointment = await clientModel.findAppointmentById(appointmentId);
+    if (appointment.length === 0) {
+        throw new ValidationError("Appointment not found", 404);
+    }
+
+    const currentStatus = appointment[0].appointment_status;
+    if (!['Pending', 'Accepted'].includes(currentStatus)) {
+        throw new ValidationError("Only pending or accepted upcoming appointments can be cancelled", 400);
+    }
+
+    const updated = await clientModel.cancelAppointmentById(appointmentId);
+    return updated;
+};
+
+// 2.4.1 Fitness progress records
 export const getFitnessProgress = async (clientId) => {
     const progress = await clientModel.findFitnessProgressByClientId(clientId);
     return progress;
 };
 
-// 2.5.1 Implement client notifications
+// 2.5.1 Client notifications
 export const getNotifications = async (userId) => {
     const notifications = await clientModel.findNotificationsByUserId(userId);
     return notifications;
