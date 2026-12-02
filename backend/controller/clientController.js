@@ -53,7 +53,7 @@ export const changePassword = async (req, res) => {
     }
 };
 
-// 2.2.1 Display membership information
+// 2.2.1 Membership information
 export const getMembership = async (req, res) => {
     const { clientId } = req.params;
 
@@ -71,7 +71,7 @@ export const getMembership = async (req, res) => {
     }
 };
 
-// 2.2.2 Generate and display individual QR code
+// 2.2.2 Individual QR code
 export const getQrCode = async (req, res) => {
     const { clientId } = req.params;
 
@@ -89,10 +89,12 @@ export const getQrCode = async (req, res) => {
     }
 };
 
-// 2.3.1 Display trainer availability
+// 2.3.1 Trainer availability
 export const getTrainerAvailability = async (req, res) => {
+    const clientId = req.params.clientId || req.query.clientId || null;
+
     try {
-        const slots = await clientService.getTrainerAvailability();
+        const slots = await clientService.getTrainerAvailability(clientId ? parseInt(clientId) : null);
         res.status(200).json(slots);
     } catch (e) {
         console.log(e);
@@ -102,7 +104,7 @@ export const getTrainerAvailability = async (req, res) => {
     }
 };
 
-// 2.3.2 Implement appointment request
+// 2.3.2 Appointment request
 export const requestAppointment = async (req, res) => {
     const { client_id, availability_id } = req.body;
     const data = { client_id, availability_id };
@@ -121,7 +123,7 @@ export const requestAppointment = async (req, res) => {
     }
 };
 
-// 2.3.3 Display appointment status and schedule change request
+// 2.3.3 Appointment status, schedule change request, and cancellation
 export const getAppointments = async (req, res) => {
     const { clientId } = req.params;
 
@@ -155,7 +157,24 @@ export const requestScheduleChange = async (req, res) => {
     }
 };
 
-// 2.4.1 Display fitness progress records
+export const cancelAppointment = async (req, res) => {
+    const { appointmentId } = req.params;
+
+    try {
+        const result = await clientService.cancelAppointment(parseInt(appointmentId));
+        res.status(200).json({
+            success: true,
+            message: result
+        });
+    } catch (e) {
+        console.log(e);
+        res.status(e.statusCode || 500).json({
+            error: `${e.message || "Internal Server Error"}`
+        });
+    }
+};
+
+// 2.4.1 Fitness progress records
 export const getFitnessProgress = async (req, res) => {
     const { clientId } = req.params;
 
@@ -170,7 +189,7 @@ export const getFitnessProgress = async (req, res) => {
     }
 };
 
-// 2.5.1 Implement client notifications
+// 2.5.1 Client notifications
 export const getNotifications = async (req, res) => {
     const { userId } = req.params;
 
