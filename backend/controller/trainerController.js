@@ -49,6 +49,15 @@ export const getNotifications = async (req, res, next) => {
     }
 };
 
+export const markNotificationRead = async (req, res, next) => {
+    try {
+        const message = await trainerService.readSingleNotification(req.params.notificationId);
+        res.status(200).json({ message });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const markAllRead = async (req, res, next) => {
     try {
         const message = await trainerService.readAllNotifications(req.params.userId);

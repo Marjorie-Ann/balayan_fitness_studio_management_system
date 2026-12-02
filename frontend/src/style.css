@@ -859,20 +859,33 @@ header > small {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
+  align-items: center;
 }
 
-.btn-close {
-  background-color: #e5e7eb;
-  color: #111827;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
+.modal-box .btn-accept,
+.modal-box .btn-reject,
+.modal-box .btn-close {
+  padding: 5px 10px !important;
+  font-size: 13.33px !important;
+  font-weight: normal !important;
+  border: none !important;
+  border-radius: 4px !important;
+  line-height: normal !important;
+  height: auto !important;
+  width: auto !important;
+  min-height: 0 !important;
+  vertical-align: middle !important;
   cursor: pointer;
-  font-weight: bold;
 }
 
-.btn-close:hover {
-  background-color: #d1d5db;
+.modal-box .btn-close {
+  background-color: #e5e7eb !important;
+  color: #111827 !important;
+  margin-left: 5px !important;
+}
+
+.modal-box .btn-close:hover {
+  background-color: #d1d5db !important;
 }
 
 .avail-form {

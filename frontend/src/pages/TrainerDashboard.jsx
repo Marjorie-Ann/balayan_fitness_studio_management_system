@@ -163,11 +163,27 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     setIsSidebarOpen(false);
   };
 
-  const markAllAsRead = async () => {
-    await fetch(`http://localhost:3000/trainer/notifications/${userId}/read`, {
-      method: "PUT",
-    });
-    setNotifications(notifications.map((n) => ({ ...n, read: 1 })));
+  // Mark ONLY the clicked notification as read
+  const handleMarkAsRead = async (notif) => {
+    if (!notif || notif.read) return;
+
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item.id === notif.id ? { ...item, read: 1 } : item
+      )
+    );
+
+    try {
+      await fetch(`http://localhost:3000/trainer/notifications/read/${notif.id}`, {
+        method: "PUT",
+      });
+    } catch (err) {
+      console.error("Failed to mark notification as read:", err);
+    }
+  };
+
+  const handleToggleNotif = () => {
+    setShowNotif((prev) => !prev);
   };
 
   return (
@@ -279,7 +295,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
               <button
                 type="button"
                 className="client-notif-btn"
-                onClick={() => setShowNotif(!showNotif)}
+                onClick={handleToggleNotif}
               >
                 Notifications
                 {unreadCount > 0 && (
@@ -303,7 +319,8 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                           className={`client-notif-item ${
                             n.read ? "notif-read" : "notif-unread"
                           }`}
-                          onClick={markAllAsRead}
+                          onClick={() => handleMarkAsRead(n)}
+                          style={{ cursor: "pointer" }}
                         >
                           <div className="client-notif-top">
                             <strong>{n.type}</strong>
@@ -317,17 +334,18 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                                 : ""}
                             </small>
                           </div>
-                          <p>{n.text}</p>
+                          <p
+                            style={{
+                              fontWeight: n.read ? "400" : "700",
+                            }}
+                          >
+                            {n.text}
+                          </p>
                         </div>
                       ))
                     )}
                   </div>
 
-                  {unreadCount > 0 && (
-                    <button type="button" onClick={markAllAsRead}>
-                      Mark all as read
-                    </button>
-                  )}
                   <button type="button" onClick={() => setShowNotif(false)}>
                     Close
                   </button>

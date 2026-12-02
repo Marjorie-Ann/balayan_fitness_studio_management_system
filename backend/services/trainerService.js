@@ -97,6 +97,11 @@ export const fetchNotifications = async (userId) => {
     return await trainerModel.getNotificationsByUserId(userId);
 };
 
+export const readSingleNotification = async (notificationId) => {
+    await trainerModel.markSingleNotificationAsRead(notificationId);
+    return "Notification marked as read";
+};
+
 export const readAllNotifications = async (userId) => {
     await trainerModel.markNotificationsAsRead(userId);
     return "All notifications marked as read";
