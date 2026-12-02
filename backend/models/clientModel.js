@@ -143,7 +143,7 @@ export const fetchAvailableTrainerSlots = async (clientId = null) => {
                 ta.start_time, ta.end_time
          FROM trainer_availability ta
          JOIN trainers t ON ta.trainer_id = t.trainer_id
-         WHERE ta.slot_status = 'Available'
+         WHERE LOWER(TRIM(ta.slot_status)) = 'available'
          ORDER BY ta.available_date ASC, ta.start_time ASC`
     );
     return rows;
@@ -281,7 +281,7 @@ export const updateScheduleChangeRequest = async (appointmentId, newAvailability
         [newAvailabilityId]
     );
 
-    if (slotRows.length === 0 || slotRows[0].slot_status !== 'Available') {
+    if (slotRows.length === 0 || String(slotRows[0].slot_status).trim().toLowerCase() !== 'available') {
         return 0;
     }
 

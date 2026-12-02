@@ -32,6 +32,11 @@ const TrainerAvailability = ({
   const [referToTrainerId, setReferToTrainerId] = useState("");
   const [referralReason, setReferralReason] = useState("");
 
+  // Hanapin ang sariling trainer record ng naka-login na userId
+  const loggedInTrainer = trainersList.find(
+    (t) => Number(t.user_id) === Number(userId)
+  );
+
   useEffect(() => {
     if (!bannerMessage) return;
     const timer = setTimeout(() => setBannerMessage(null), 5000);
@@ -39,10 +44,12 @@ const TrainerAvailability = ({
   }, [bannerMessage]);
 
   useEffect(() => {
-    if (trainersList.length > 0 && !selectedTrainerId) {
+    if (loggedInTrainer) {
+      setSelectedTrainerId(String(loggedInTrainer.trainer_id));
+    } else if (trainersList.length > 0 && !selectedTrainerId) {
       setSelectedTrainerId(String(trainersList[0].trainer_id));
     }
-  }, [trainersList, selectedTrainerId]);
+  }, [loggedInTrainer, trainersList, selectedTrainerId]);
 
   useEffect(() => {
     if (acceptedAppointments.length > 0 && !selectedReferralApptId) {
@@ -71,7 +78,11 @@ const TrainerAvailability = ({
 
   const handleAddSlot = async (e) => {
     e.preventDefault();
-    if (!selectedTrainerId || !availableDate || !startTime || !endTime) {
+    const targetTrainerId = loggedInTrainer
+      ? Number(loggedInTrainer.trainer_id)
+      : Number(selectedTrainerId);
+
+    if (!targetTrainerId || !availableDate || !startTime || !endTime) {
       setBannerMessage({
         type: "error",
         text: "Please fill in trainer, date, start time, and end time.",
@@ -83,7 +94,7 @@ const TrainerAvailability = ({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        trainer_id: Number(selectedTrainerId),
+        trainer_id: targetTrainerId,
         available_date: availableDate,
         start_time: startTime,
         end_time: endTime,
@@ -100,13 +111,14 @@ const TrainerAvailability = ({
     }
 
     const chosenTrainer = trainersList.find(
-      (t) => String(t.trainer_id) === String(selectedTrainerId)
+      (t) => Number(t.trainer_id) === targetTrainerId
     );
     const trainerLabel = chosenTrainer?.full_name || data.full_name || "Trainer";
 
     const newSlot = {
       availability_id: data.availability_id || Date.now(),
-      trainer_id: Number(selectedTrainerId),
+      trainer_id: targetTrainerId,
+      user_id: Number(userId),
       full_name: trainerLabel,
       available_date: availableDate,
       start_time: `${startTime}:00`,
@@ -118,7 +130,6 @@ const TrainerAvailability = ({
       setAvailability((prev) => [newSlot, ...prev]);
     }
 
-    // I-display ang message banner sa itaas
     setBannerMessage({
       type: "success",
       text: `Availability slot added successfully! (${trainerLabel} — ${availableDate}, ${formatTime12Hour(startTime)} - ${formatTime12Hour(endTime)})`,
@@ -171,7 +182,7 @@ const TrainerAvailability = ({
     }
 
     const res = await fetch(
-      `http://localhost:3000/trainer/appointments/${selectedReferralApptId}/refer`,
+      `http://localhost:3000/trainer/refer-client/${selectedReferralApptId}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -247,17 +258,34 @@ const TrainerAvailability = ({
       <form className="inline-form" onSubmit={handleAddSlot}>
         <select
           value={selectedTrainerId}
-          onChange={(e) => setSelectedTrainerId(e.target.value)}
+          onChange={(e) => {
+            if (
+              loggedInTrainer &&
+              Number(e.target.value) !== Number(loggedInTrainer.trainer_id)
+            ) {
+              return;
+            }
+            setSelectedTrainerId(e.target.value);
+          }}
           required
         >
           {trainersList.length === 0 ? (
             <option value="">No trainers available</option>
           ) : (
-            trainersList.map((t) => (
-              <option key={t.trainer_id} value={t.trainer_id}>
-                {t.full_name} ({t.active_clients || 0}/35 Clients)
-              </option>
-            ))
+            trainersList.map((t) => {
+              const isOwnTrainer =
+                !loggedInTrainer ||
+                Number(t.trainer_id) === Number(loggedInTrainer.trainer_id);
+              return (
+                <option
+                  key={t.trainer_id}
+                  value={t.trainer_id}
+                  disabled={!isOwnTrainer}
+                >
+                  {t.full_name} ({t.active_clients || 0}/35 Clients)
+                </option>
+              );
+            })
           )}
         </select>
 
@@ -315,6 +343,10 @@ const TrainerAvailability = ({
             ) : (
               availability.map((slot) => {
                 const isBooked = slot.slot_status === "Booked";
+                const isOwnSlot =
+                  !loggedInTrainer ||
+                  Number(slot.trainer_id) === Number(loggedInTrainer.trainer_id);
+
                 return (
                   <tr key={slot.availability_id}>
                     <td>{slot.full_name}</td>
@@ -335,7 +367,9 @@ const TrainerAvailability = ({
                       </strong>
                     </td>
                     <td>
-                      {!isBooked ? (
+                      {isBooked ? (
+                        <span>Booked</span>
+                      ) : isOwnSlot ? (
                         <button
                           type="button"
                           className="btn-reject"
@@ -344,7 +378,9 @@ const TrainerAvailability = ({
                           Delete
                         </button>
                       ) : (
-                        <span>Booked</span>
+                        <span style={{ color: "#888", fontSize: "0.85rem" }}>
+                          View Only
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -356,7 +392,10 @@ const TrainerAvailability = ({
       </div>
 
       {/* Refer Accepted Client to Another Trainer */}
-      <div className="referral-section" style={{ marginTop: "20px", paddingTop: "15px", borderTop: "1px solid #eee" }}>
+      <div
+        className="referral-section"
+        style={{ marginTop: "20px", paddingTop: "15px", borderTop: "1px solid #eee" }}
+      >
         <h4>Refer Accepted Client to Another Trainer</h4>
         <p style={{ fontSize: "0.85rem", color: "#666", marginBottom: "10px" }}>
           Transfer an accepted client schedule to another trainer in case of emergency or schedule conflict.

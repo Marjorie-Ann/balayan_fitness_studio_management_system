@@ -6,6 +6,21 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
   const [newSlotId, setNewSlotId] = useState("");
   const [statusMsg, setStatusMsg] = useState({ type: "", text: "" });
 
+  const normalizeDateStr = (dateVal) => {
+    if (!dateVal) return "";
+    if (typeof dateVal === "string" && /^\d{4}-\d{2}-\d{2}/.test(dateVal.trim())) {
+      return dateVal.trim().slice(0, 10);
+    }
+    const d = new Date(dateVal);
+    if (isNaN(d)) return "";
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  const todayStr = normalizeDateStr(new Date());
+
   const formatDate = (dateStr) =>
     new Date(dateStr).toLocaleDateString("en-US", {
       month: "short",
@@ -128,13 +143,19 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                     ? "status-rejected"
                     : "status-pending";
 
+                const currentApptDateStr = normalizeDateStr(appt.appointment_date);
+
                 const sameTrainerSlots = (availableSlots || []).filter((slot) => {
                   const isSameTrainer =
                     appt.trainer_id && slot.trainer_id
-                      ? slot.trainer_id === appt.trainer_id
+                      ? Number(slot.trainer_id) === Number(appt.trainer_id)
                       : slot.trainer_name === appt.trainer_name;
                   const isDifferentSlot = slot.availability_id !== appt.availability_id;
-                  return isSameTrainer && isDifferentSlot;
+                  const slotDateStr = normalizeDateStr(slot.available_date);
+                  const isFutureUpcomingDate =
+                    slotDateStr > currentApptDateStr && slotDateStr > todayStr;
+
+                  return isSameTrainer && isDifferentSlot && isFutureUpcomingDate;
                 });
 
                 const canCancel =
