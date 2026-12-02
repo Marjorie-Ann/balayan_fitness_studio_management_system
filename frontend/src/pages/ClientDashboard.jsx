@@ -21,7 +21,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
     if (!client?.client_id) return;
 
     try {
-      // 2.2.1 Display membership information
+      // 2.2.1 Membership information
       const memRes = await fetch(
         `http://localhost:3000/client/membership/${client.client_id}`
       );
@@ -32,7 +32,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         setMemberships([]);
       }
 
-      // 2.2.2 Generate and display individual QR code
+      // 2.2.2 Individual QR code
       const qrRes = await fetch(
         `http://localhost:3000/client/qr/${client.client_id}`
       );
@@ -41,14 +41,16 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         setQrData(qrJson.message || null);
       }
 
-      // 2.3.1 Display trainer availability
-      const availRes = await fetch("http://localhost:3000/client/availability");
+      // 2.3.1 Trainer availability (excludes trainers who rejected this client)
+      const availRes = await fetch(
+        `http://localhost:3000/client/availability/${client.client_id}`
+      );
       if (availRes.ok) {
         const availJson = await availRes.json();
         setSlots(Array.isArray(availJson) ? availJson : []);
       }
 
-      // 2.3.3 Display appointment status
+      // 2.3.3 Appointment status
       const apptRes = await fetch(
         `http://localhost:3000/client/appointments/${client.client_id}`
       );
@@ -57,7 +59,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         setAppointments(Array.isArray(apptJson) ? apptJson : []);
       }
 
-      // 2.4.1 Display fitness progress records
+      // 2.4.1 Fitness progress records
       const progRes = await fetch(
         `http://localhost:3000/client/progress/${client.client_id}`
       );
@@ -66,7 +68,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
         setProgress(Array.isArray(progJson) ? progJson : []);
       }
 
-      // 2.5.1 Implement client notifications
+      // 2.5.1 Client notifications
       if (client.user_id) {
         const notifRes = await fetch(
           `http://localhost:3000/client/notifications/${client.user_id}`
