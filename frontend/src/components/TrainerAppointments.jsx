@@ -75,6 +75,10 @@ const TrainerAppointments = ({
                 const endDate = app.membership_end
                   ? app.membership_end.split("T")[0]
                   : null;
+                const isCancelled = app.appointment_status === "Cancelled";
+                const statusClass = isCancelled
+                  ? "status-rejected"
+                  : `status-${app.appointment_status.toLowerCase()}`;
 
                 return (
                   <tr key={app.appointment_id}>
@@ -87,7 +91,7 @@ const TrainerAppointments = ({
                       {startDate && endDate ? `${startDate} to ${endDate}` : "N/A"}
                     </td>
                     <td>
-                      <strong className={`status-${app.appointment_status.toLowerCase()}`}>
+                      <strong className={statusClass}>
                         {app.appointment_status}
                       </strong>
                       {app.rejection_reason && (
@@ -97,12 +101,16 @@ const TrainerAppointments = ({
                       )}
                     </td>
                     <td>
-                      <button
-                        className="btn-review"
-                        onClick={() => openReviewModal(app)}
-                      >
-                        Review
-                      </button>
+                      {!isCancelled ? (
+                        <button
+                          className="btn-review"
+                          onClick={() => openReviewModal(app)}
+                        >
+                          Review
+                        </button>
+                      ) : (
+                        <span>—</span>
+                      )}
                     </td>
                   </tr>
                 );

@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { autoRejectExpiredPendingAppointments } from './clientModel.js';
 
 // 3.7.1 Trainer login & change password lookup
 export const findTrainerByUsername = async (username) => {
@@ -36,8 +37,10 @@ export const markNotificationsAsRead = async (userId) => {
     return result;
 };
 
-// Get appointment requests (includes trainer_id, trainer_name, start_time, end_time)
+// Get appointment requests (auto-rejects pending requests older than 1 hour first)
 export const getAppointmentsByUserId = async (userId) => {
+    await autoRejectExpiredPendingAppointments();
+
     const isMainTrainerAccount = Number(userId) === 2;
     const [rows] = await pool.query(
         `SELECT a.appointment_id, a.client_id, a.trainer_id, t.full_name AS trainer_name,
@@ -113,13 +116,15 @@ export const updateAppointmentStatus = async (appointmentId, status, rejectionRe
     return result.affectedRows;
 };
 
-// Refer an Accepted appointment to another trainer (direct update to appointment status, no notification)
+// Refer an Accepted appointment to another trainer + notify ONLY the new trainer
 export const referAppointmentToTrainer = async (appointmentId, newTrainerId, referralReason) => {
     const [apptRows] = await pool.query(
         `SELECT a.appointment_id, a.client_id, a.trainer_id AS old_trainer_id, a.availability_id,
-                c.full_name AS client_name
+                a.appointment_date, c.full_name AS client_name,
+                old_t.full_name AS old_trainer_name
          FROM appointments a
          JOIN clients c ON a.client_id = c.client_id
+         JOIN trainers old_t ON a.trainer_id = old_t.trainer_id
          WHERE a.appointment_id = ?`,
         [appointmentId]
     );
@@ -147,6 +152,16 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
         await pool.query(
             'UPDATE trainer_availability SET trainer_id = ? WHERE availability_id = ?',
             [newTrainer.trainer_id, appt.availability_id]
+        );
+    }
+
+    // 3. Mag-send ng notification sa bagong Trainer
+    if (newTrainer.user_id) {
+        const dateStr = new Date(appt.appointment_date).toISOString().split('T')[0];
+        const trainerMsg = `Trainer ${appt.old_trainer_name} referred client ${appt.client_name}'s session on ${dateStr} to you. Reason: ${referralReason}`;
+        await pool.query(
+            'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
+            [newTrainer.user_id, 'Client Referral', trainerMsg]
         );
     }
 
