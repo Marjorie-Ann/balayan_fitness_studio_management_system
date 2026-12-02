@@ -1,4 +1,4 @@
-// Objective 2.2.2: Generate and display individual QR code
+// Objective 2.2.2: Individual QR code
 import { QRCodeCanvas } from "qrcode.react";
 
 const ClientQrCode = ({ qrData, membership }) => {
@@ -15,7 +15,7 @@ const ClientQrCode = ({ qrData, membership }) => {
 
   return (
     <div className="dash-box client-qr-wrapper">
-      <h3>Generate and Display Individual QR Code</h3>
+      <h3>Individual QR Code</h3>
       <p className="client-subtext">
         Present this QR code at the front desk for gym attendance scanning.
       </p>
