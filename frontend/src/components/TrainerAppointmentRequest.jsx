@@ -2,15 +2,60 @@
 // Objective 2.3.2: Implement appointment request
 import { useState } from "react";
 
-const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => {
+const AUTO_REJECT_REASON = "Trainer is unavailable, please choose another trainer";
+
+const TrainerAppointmentRequest = ({ clientId, slots, appointments = [], onAppointmentBooked }) => {
   const [selectedTrainer, setSelectedTrainer] = useState("");
   const [selectedSlotId, setSelectedSlotId] = useState("");
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  const allowedSlots = slots || [];
+  const normalizeDateKey = (dateVal) => {
+    if (!dateVal) return "";
+    if (typeof dateVal === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
+      return dateVal.trim();
+    }
+    const d = new Date(dateVal);
+    if (isNaN(d)) return String(dateVal).split("T")[0];
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate()
+    ).padStart(2, "0")}`;
+  };
 
-  // Extract unique trainers from available slots
+  const rejectedAppointments = (appointments || []).filter((appt) => {
+    const status = appt.status || appt.appointment_status;
+    const reason = (appt.rejection_reason || "").trim();
+    return status === "Rejected" && reason !== AUTO_REJECT_REASON;
+  });
+
+  // Kunin ang exact availability_id at slot signature (trainer + date + time) ng ni-reject na slot
+  const rejectedAvailabilityIds = new Set(
+    rejectedAppointments
+      .filter((appt) => appt.availability_id != null)
+      .map((appt) => String(appt.availability_id))
+  );
+
+  const rejectedSlotKeys = new Set(
+    rejectedAppointments.map(
+      (appt) =>
+        `${appt.trainer_id}|${normalizeDateKey(appt.appointment_date)}|${String(
+          appt.start_time || ""
+        ).slice(0, 5)}|${String(appt.end_time || "").slice(0, 5)}`
+    )
+  );
+
+  // Yung mismong ni-reject na slot lang ang tatanggalin; lalabas pa rin ang ibang slots ng trainer
+  const allowedSlots = (slots || []).filter((slot) => {
+    const isIdRejected =
+      slot.availability_id != null && rejectedAvailabilityIds.has(String(slot.availability_id));
+    const slotKey = `${slot.trainer_id}|${normalizeDateKey(slot.available_date)}|${String(
+      slot.start_time || ""
+    ).slice(0, 5)}|${String(slot.end_time || "").slice(0, 5)}`;
+    const isKeyRejected = rejectedSlotKeys.has(slotKey);
+    return !isIdRejected && !isKeyRejected;
+  });
+
+  // Extract unique trainers from remaining available slots
   const trainers = Array.from(
     new Map(allowedSlots.map((s) => [s.trainer_id, s.trainer_name])).entries()
   );
