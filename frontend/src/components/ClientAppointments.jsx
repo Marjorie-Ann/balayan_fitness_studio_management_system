@@ -152,6 +152,11 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                           Referred by {appt.referred_by_trainer_name}
                         </small>
                       )}
+                      {appt.referral_reason && (
+                        <p className="client-change-note">
+                          Referred Reason: {appt.referral_reason}
+                        </p>
+                      )}
                     </td>
                     <td>{formatDate(appt.appointment_date)}</td>
                     <td>
