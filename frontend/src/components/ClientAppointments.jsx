@@ -1,4 +1,4 @@
-// Objective 2.3.3: Display appointment status and schedule change request
+// Objective 2.3.3: Appointment status and schedule change request
 import { useState } from "react";
 
 const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged }) => {
@@ -62,9 +62,41 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
     }
   };
 
+  const handleCancelAppointment = async (appointmentId) => {
+    setStatusMsg({ type: "", text: "" });
+    if (!window.confirm("Are you sure you want to cancel this appointment?")) return;
+
+    try {
+      const res = await fetch(
+        `http://localhost:3000/client/appointments/cancel/${appointmentId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setStatusMsg({
+          type: "success",
+          text: "Appointment cancelled successfully.",
+        });
+        if (onScheduleChanged) onScheduleChanged();
+      } else {
+        setStatusMsg({
+          type: "error",
+          text: data.error || "Failed to cancel appointment.",
+        });
+      }
+    } catch (err) {
+      setStatusMsg({ type: "error", text: "Server error while cancelling appointment." });
+    }
+  };
+
   return (
     <div className="dash-box">
-      <h3>Display Appointment Status and Schedule Change Request</h3>
+      <h3>Appointment Status and Schedule Change Request</h3>
 
       {statusMsg.text && (
         <p className={statusMsg.type === "error" ? "form-error-msg" : "client-success-msg"}>
@@ -83,7 +115,7 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                 <th>Date</th>
                 <th>Time</th>
                 <th>Status</th>
-                <th>Schedule Change</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -92,18 +124,33 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                 const statusClass =
                   apptStatus === "Accepted"
                     ? "status-accepted"
-                    : apptStatus === "Rejected"
+                    : apptStatus === "Rejected" || apptStatus === "Cancelled"
                     ? "status-rejected"
                     : "status-pending";
+
+                const sameTrainerSlots = (availableSlots || []).filter((slot) => {
+                  const isSameTrainer =
+                    appt.trainer_id && slot.trainer_id
+                      ? slot.trainer_id === appt.trainer_id
+                      : slot.trainer_name === appt.trainer_name;
+                  const isDifferentSlot = slot.availability_id !== appt.availability_id;
+                  return isSameTrainer && isDifferentSlot;
+                });
+
+                const canCancel =
+                  apptStatus === "Pending" || apptStatus === "Accepted";
+                const canRequestChange =
+                  apptStatus === "Accepted" &&
+                  appt.change_request_status !== "Pending";
 
                 return (
                   <tr key={appt.appointment_id}>
                     <td>
-                      {appt.trainer_name}
-                      {appt.referral_reason && (
-                        <p className="client-change-note">
-                          Referred Reason: {appt.referral_reason}
-                        </p>
+                      <div>{appt.trainer_name}</div>
+                      {appt.referred_by_trainer_name && (
+                        <small style={{ color: "#b45309", display: "block", fontSize: "12px" }}>
+                          Referred by {appt.referred_by_trainer_name}
+                        </small>
                       )}
                     </td>
                     <td>{formatDate(appt.appointment_date)}</td>
@@ -115,36 +162,40 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                       {apptStatus === "Rejected" && appt.rejection_reason && (
                         <p className="rejection-text">Reason: {appt.rejection_reason}</p>
                       )}
-                      {appt.change_request_status &&
-                        appt.change_request_status !== "None" && (
+                      {apptStatus === "Accepted" &&
+                        appt.change_request_status === "Pending" && (
                           <p className="client-change-note">
-                            Change Request: {appt.change_request_status}
+                            Reschedule: Pending Approval
                           </p>
                         )}
                     </td>
                     <td>
-                      {apptStatus !== "Rejected" &&
-                      appt.change_request_status !== "Pending" ? (
+                      {canCancel || canRequestChange ? (
                         editingApptId === appt.appointment_id ? (
                           <div className="client-inline-change">
                             <select
                               value={newSlotId}
                               onChange={(e) => setNewSlotId(e.target.value)}
                             >
-                              <option value="">Select new slot</option>
-                              {availableSlots.map((slot) => (
+                              <option value="">
+                                {sameTrainerSlots.length > 0
+                                  ? `Select new slot (${appt.trainer_name})`
+                                  : "No other available slots"}
+                              </option>
+                              {sameTrainerSlots.map((slot) => (
                                 <option
                                   key={slot.availability_id}
                                   value={slot.availability_id}
                                 >
-                                  {slot.trainer_name} - {formatDate(slot.available_date)} (
-                                  {formatTime(slot.start_time)})
+                                  {formatDate(slot.available_date)} (
+                                  {formatTime(slot.start_time)} - {formatTime(slot.end_time)})
                                 </option>
                               ))}
                             </select>
                             <button
                               type="button"
                               className="btn-accept"
+                              disabled={sameTrainerSlots.length === 0}
                               onClick={() => handleScheduleChange(appt.appointment_id)}
                             >
                               Send
@@ -157,20 +208,34 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                                 setNewSlotId("");
                               }}
                             >
-                              Cancel
+                              Close
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn-review"
-                            onClick={() => {
-                              setEditingApptId(appt.appointment_id);
-                              setNewSlotId("");
-                            }}
-                          >
-                            Request Schedule Change
-                          </button>
+                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "center" }}>
+                            {canRequestChange && (
+                              <button
+                                type="button"
+                                className="btn-review"
+                                onClick={() => {
+                                  setEditingApptId(appt.appointment_id);
+                                  setNewSlotId("");
+                                }}
+                              >
+                                Request Schedule Change
+                              </button>
+                            )}
+
+                            {canCancel && (
+                              <button
+                                type="button"
+                                className="btn-close"
+                                onClick={() => handleCancelAppointment(appt.appointment_id)}
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         )
                       ) : (
                         <span>—</span>
