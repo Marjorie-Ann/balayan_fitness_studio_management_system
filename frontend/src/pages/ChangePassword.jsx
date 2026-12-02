@@ -33,7 +33,7 @@ const ChangePassword = ({ onBackToSignIn, currentUser }) => {
       let clientUserId = savedUser?.role?.toLowerCase() === "client" ? savedUser.user_id : null;
 
       if (!clientUserId) {
-        const checkClient = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/client/login", {
+        const checkClient = await fetch("http://localhost:3000/client/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username, password: oldPassword }),
@@ -46,7 +46,7 @@ const ChangePassword = ({ onBackToSignIn, currentUser }) => {
       }
 
       if (clientUserId) {
-        const clientRes = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/client/change-password", {
+        const clientRes = await fetch("http://localhost:3000/client/change-password", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -76,7 +76,7 @@ const ChangePassword = ({ onBackToSignIn, currentUser }) => {
       }
 
       // Default Trainer endpoint
-      const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/trainer/change-password", {
+      const res = await fetch("http://localhost:3000/trainer/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, oldPassword, newPassword, confirmPassword }),

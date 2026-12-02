@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import SearchableClientSelect from "../components/SearchableClientSelect";
 
-const API_BASE_URL = "https://gary-medieval-buses-towers.trycloudflare.com";
-
 const PLAN_PRICES = {
   Weekly: 300,
   Monthly: 1000,
@@ -24,9 +22,9 @@ export default function AdminPayments() {
   const loadData = async () => {
     try {
       const [cRes, mRes, pRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/admin/clients`),
-        fetch(`${API_BASE_URL}/admin/memberships`),
-        fetch(`${API_BASE_URL}/admin/payments`),
+        fetch("http://localhost:3000/admin/clients"),
+        fetch("http://localhost:3000/admin/memberships"),
+        fetch("http://localhost:3000/admin/payments"),
       ]);
       const cData = await cRes.json();
       const mData = await mRes.json();
@@ -126,21 +124,6 @@ export default function AdminPayments() {
     setForm({ client_id: "", membership_id: "", amount: "", cash_received: false });
   };
 
-  const handleConfirmPaid = async (paymentId) => {
-    setMessage({ type: "", text: "" });
-    try {
-      const res = await fetch(`http://localhost:3000/admin/payments/${paymentId}/confirm`, {
-        method: "PATCH",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to confirm payment.");
-      setMessage({ type: "success", text: data.message || "Payment confirmed as Paid." });
-      loadData();
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    }
-  };
-
   const handleRecord = async (e) => {
     e.preventDefault();
     setMessage({ type: "", text: "" });
@@ -169,8 +152,8 @@ export default function AdminPayments() {
     try {
       const isEditing = !!editingPayment;
       const url = isEditing
-        ? `${API_BASE_URL}/admin/payments/${editingPayment.payment_id}`
-        : `${API_BASE_URL}/admin/payments`;
+        ? `http://localhost:3000/admin/payments/${editingPayment.payment_id}`
+        : "http://localhost:3000/admin/payments";
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -218,7 +201,7 @@ export default function AdminPayments() {
   const handleConfirmPaid = async (paymentId) => {
     setMessage({ type: "", text: "" });
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/payments/${paymentId}/confirm`, {
+      const res = await fetch(`http://localhost:3000/admin/payments/${paymentId}/confirm`, {
         method: "PATCH",
       });
       const data = await res.json();

@@ -17,7 +17,7 @@ const ClientNotifications = ({ notifications, onMarkRead }) => {
     if (notif.is_read) return;
     try {
       const res = await fetch(
-        `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/client/notifications/read/${notif.notification_id}`,
+        `http://localhost:3000/client/notifications/read/${notif.notification_id}`,
         { method: "PUT" }
       );
       if (res.ok && onMarkRead) {
