@@ -2,20 +2,49 @@
 // Objective 2.3.2: Implement appointment request
 import { useState } from "react";
 
-const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => {
+const AUTO_REJECT_REASON = "Trainer is unavailable, please choose another trainer";
+
+const TrainerAppointmentRequest = ({ clientId, slots, appointments = [], onAppointmentBooked }) => {
   const [selectedTrainer, setSelectedTrainer] = useState("");
   const [selectedSlotId, setSelectedSlotId] = useState("");
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [submitting, setSubmitting] = useState(false);
 
+  const rejectedTrainerIds = new Set(
+    (appointments || [])
+      .filter((appt) => {
+        const status = appt.status || appt.appointment_status;
+        const reason = (appt.rejection_reason || "").trim();
+        return status === "Rejected" && reason !== "" && reason !== AUTO_REJECT_REASON;
+      })
+      .map((appt) => String(appt.trainer_id))
+  );
+
+  const rejectedTrainerNames = new Set(
+    (appointments || [])
+      .filter((appt) => {
+        const status = appt.status || appt.appointment_status;
+        const reason = (appt.rejection_reason || "").trim();
+        return status === "Rejected" && reason !== "" && reason !== AUTO_REJECT_REASON;
+      })
+      .map((appt) => (appt.trainer_name || "").toLowerCase().trim())
+  );
+
+  const allowedSlots = (slots || []).filter((slot) => {
+    const isIdRejected = slot.trainer_id && rejectedTrainerIds.has(String(slot.trainer_id));
+    const isNameRejected =
+      slot.trainer_name && rejectedTrainerNames.has(slot.trainer_name.toLowerCase().trim());
+    return !isIdRejected && !isNameRejected;
+  });
+
   // Extract unique trainers from available slots
   const trainers = Array.from(
-    new Map(slots.map((s) => [s.trainer_id, s.trainer_name])).entries()
+    new Map(allowedSlots.map((s) => [s.trainer_id, s.trainer_name])).entries()
   );
 
   const filteredSlots = selectedTrainer
-    ? slots.filter((s) => String(s.trainer_id) === String(selectedTrainer))
-    : slots;
+    ? allowedSlots.filter((s) => String(s.trainer_id) === String(selectedTrainer))
+    : allowedSlots;
 
   const formatDate = (dateStr) =>
     new Date(dateStr).toLocaleDateString("en-US", {
@@ -80,7 +109,7 @@ const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => 
     <div className="dash-box">
       <h3>Trainer Availability & Appointment Request</h3>
 
-      {slots.length === 0 ? (
+      {allowedSlots.length === 0 ? (
         <p className="table-empty">No available trainer slots at the moment.</p>
       ) : (
         <>
