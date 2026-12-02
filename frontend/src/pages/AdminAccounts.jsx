@@ -51,6 +51,9 @@ export default function AdminAccounts() {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedClientQr, setSelectedClientQr] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editForm, setEditForm] = useState({ full_name: "", email: "", contact_number: "", username: "" });
+  const [editLoading, setEditLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const [loading, setLoading] = useState(false);
 
@@ -103,6 +106,111 @@ export default function AdminAccounts() {
   const handleContactChange = (value) => {
     const digitsOnly = value.replace(/\D/g, "").slice(0, 11);
     setForm({ ...form, contact_number: digitsOnly });
+  };
+
+  const handleEditContactChange = (value) => {
+    const digitsOnly = value.replace(/\D/g, "").slice(0, 11);
+    setEditForm({ ...editForm, contact_number: digitsOnly });
+  };
+
+  const openEditModal = (user) => {
+    setMessage({ type: "", text: "" });
+    setEditingUser(user);
+    setEditForm({
+      full_name: user.full_name || "",
+      email: user.email || "",
+      contact_number: user.contact_number || "",
+      username: user.username || "",
+    });
+  };
+
+  const handleUpdateAccount = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setMessage({ type: "", text: "" });
+
+    const cleanName = editForm.full_name.trim();
+    const cleanEmail = editForm.email.trim().toLowerCase();
+    const cleanUsername = editForm.username.trim();
+    const cleanContact = editForm.contact_number.trim();
+
+    if (!cleanName || !cleanEmail || !cleanContact || !cleanUsername) {
+      setMessage({ type: "error", text: "All fields are required when editing an account." });
+      return;
+    }
+
+    if (!/^[a-z0-9._%+-]+@gmail\.com$/.test(cleanEmail)) {
+      setMessage({
+        type: "error",
+        text: "Email must be a valid @gmail.com address (e.g., juandelacruz@gmail.com).",
+      });
+      return;
+    }
+
+    if (!/^\d{11}$/.test(cleanContact)) {
+      setMessage({
+        type: "error",
+        text: "Contact number must be exactly 11 digits (e.g., 09171234567).",
+      });
+      return;
+    }
+
+    if (
+      users.some(
+        (u) =>
+          Number(u.user_id) !== Number(editingUser.user_id) &&
+          (u.username || "").toLowerCase() === cleanUsername.toLowerCase()
+      )
+    ) {
+      setMessage({ type: "error", text: `Username "${cleanUsername}" is already taken.` });
+      return;
+    }
+
+    if (
+      users.some(
+        (u) =>
+          Number(u.user_id) !== Number(editingUser.user_id) &&
+          (u.email || "").toLowerCase() === cleanEmail
+      )
+    ) {
+      setMessage({ type: "error", text: `Email "${cleanEmail}" is already registered.` });
+      return;
+    }
+
+    if (
+      users.some(
+        (u) =>
+          Number(u.user_id) !== Number(editingUser.user_id) &&
+          (u.contact_number || "").trim() === cleanContact
+      )
+    ) {
+      setMessage({ type: "error", text: `Contact number "${cleanContact}" is already registered.` });
+      return;
+    }
+
+    setEditLoading(true);
+    try {
+      const res = await fetch(`http://localhost:3000/admin/users/${editingUser.user_id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: cleanName,
+          email: cleanEmail,
+          contact_number: cleanContact,
+          username: cleanUsername,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to update account.");
+
+      setMessage({ type: "success", text: data.message || "Account details updated." });
+      setEditingUser(null);
+      await fetchUsers();
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    } finally {
+      setEditLoading(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -374,9 +482,18 @@ export default function AdminAccounts() {
                       )}
                     </td>
                     <td style={thTd}>
-                      <div style={{ display: "flex", gap: "6px" }}>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                         {u.role === "Client" && u.qr_code && (
                           <button type="button" onClick={() => handleViewQr(u)} style={btnSmallBlue}>View / Print QR</button>
+                        )}
+                        {u.role !== "Admin" && !isInactive && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(u)}
+                            style={btnSmallAmber}
+                          >
+                            Edit
+                          </button>
                         )}
                         {u.role !== "Admin" && (
                           <button
@@ -400,17 +517,122 @@ export default function AdminAccounts() {
         </div>
       </div>
 
+      {/* Edit Account Modal */}
+      {editingUser && (
+        <div
+          onClick={() => setEditingUser(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(24, 24, 27, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: "16px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#fff",
+              padding: "24px",
+              borderRadius: "12px",
+              border: "1px solid #e5e0d5",
+              borderTop: "4px solid #c59b27",
+              width: "100%",
+              maxWidth: "420px",
+              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
+              color: "#1f2226",
+            }}
+          >
+            <h3 style={{ margin: "0 0 4px", fontSize: "18px" }}>
+              Edit {editingUser.role} Account
+            </h3>
+            <p style={{ margin: "0 0 16px", fontSize: "12px", color: "#6b7280" }}>
+              Password updates are managed directly by the {editingUser.role.toLowerCase()} for security.
+            </p>
+
+            <form onSubmit={handleUpdateAccount} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div>
+                <label style={modalLabelStyle}>Full Name</label>
+                <input
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                  placeholder="Full Name"
+                  value={editForm.full_name}
+                  onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={modalLabelStyle}>Email (@gmail.com only)</label>
+                <input
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                  type="email"
+                  placeholder="Email (@gmail.com only)"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={modalLabelStyle}>Contact Number (11 digits)</label>
+                <input
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={11}
+                  placeholder="Contact Number (11 digits)"
+                  value={editForm.contact_number}
+                  onChange={(e) => handleEditContactChange(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={modalLabelStyle}>Username</label>
+                <input
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                  placeholder="Username"
+                  value={editForm.username}
+                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  style={btnCancel}
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={editLoading} style={btnPrimary}>
+                  {editLoading ? "Updating..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <QrCodeModal client={selectedClientQr} onClose={() => setSelectedClientQr(null)} />
     </div>
   );
 }
 
 const cardStyle = { background: "#fff", padding: "20px", borderRadius: "12px", border: "1px solid #e5e0d5", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" };
+const modalLabelStyle = { display: "block", fontSize: "12px", fontWeight: "600", color: "#374151", marginBottom: "4px" };
 const inputStyle = { padding: "10px", border: "1px solid #d1ccc0", borderRadius: "8px", fontSize: "14px", color: "#1f2937" };
 const btnPrimary = { padding: "10px 16px", background: "#c59b27", color: "#181a1d", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
+const btnCancel = { padding: "10px 16px", background: "#efece4", color: "#374151", border: "1px solid #d1ccc0", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
 const tabActive = { padding: "8px 16px", background: "#1f2226", color: "#e5c158", border: "1px solid #c59b27", borderRadius: "8px", cursor: "pointer", fontWeight: "700" };
 const tabInactive = { padding: "8px 16px", background: "#efece4", color: "#374151", border: "1px solid #e2ddd2", borderRadius: "8px", cursor: "pointer", fontWeight: "600" };
 const btnSmallBlue = { padding: "5px 10px", background: "#1f2226", color: "#e5c158", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallAmber = { padding: "5px 10px", background: "#c59b27", color: "#181a1d", border: "1px solid #a8821c", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const btnSmallRed = { padding: "5px 10px", background: "#dc2626", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const btnSmallGreen = { padding: "5px 10px", background: "#16a34a", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };

@@ -6,6 +6,7 @@ import {
     getAllClients,
     getAllUsers,
     deleteUserAccount,
+    updateUserAccountDetails,
     createMembership,
     getAllMemberships,
     updateMembership,
@@ -13,6 +14,7 @@ import {
     getAllPayments,
     confirmCashPayment,
     updateCashPayment,
+    voidCashPayment,
     scanQrAttendance,
     getAllAttendance,
     adminLogin,
@@ -38,6 +40,7 @@ router.post("/trainers", createTrainerAccount);
 // User Management
 router.get("/users", getAllUsers);
 router.delete("/users/:id", deleteUserAccount);
+router.put("/users/:id", updateUserAccountDetails);
 
 // 1.3.1 & 1.3.2 Membership Management
 router.post("/memberships", createMembership);
@@ -49,6 +52,7 @@ router.post("/payments", recordCashPayment);
 router.get("/payments", getAllPayments);
 router.patch("/payments/:id/confirm", confirmCashPayment);
 router.put("/payments/:id", updateCashPayment);
+router.patch("/payments/:id/void", voidCashPayment);
 
 // 1.5.1 & 1.5.2 QR Code Attendance Management
 router.post("/attendance/scan", scanQrAttendance);

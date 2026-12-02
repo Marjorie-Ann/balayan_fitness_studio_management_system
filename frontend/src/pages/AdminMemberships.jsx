@@ -9,6 +9,14 @@ const getTodayString = () => {
   return `${year}-${month}-${day}`;
 };
 
+const addOneDay = (dateStr) => {
+  if (!dateStr) return getTodayString();
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
 const computeExpirationDate = (startDateStr, planType) => {
   if (!startDateStr) return "";
   const [year, month, day] = startDateStr.split("-").map(Number);
@@ -47,6 +55,30 @@ export default function AdminMemberships() {
 
   const computedExpiration = computeExpirationDate(form.start_date, form.membership_type);
 
+  // Check if selected client already has an Active or overlapping membership
+  const overlappingMembership = form.client_id
+    ? memberships.find((m) => {
+        if (editingId && String(m.membership_id) === String(editingId)) return false;
+        if (String(m.client_id) !== String(form.client_id)) return false;
+
+        const mStart = String(m.start_date || "").slice(0, 10);
+        const mExp = String(m.expiration_date || "").slice(0, 10);
+        const isActiveAndBlocking = m.status === "Active" && form.start_date <= mExp;
+        const isDateOverlap = mStart <= computedExpiration && mExp >= form.start_date;
+
+        return isActiveAndBlocking || isDateOverlap;
+      })
+    : null;
+
+  const activeClientPlan = form.client_id
+    ? memberships.find(
+        (m) =>
+          String(m.client_id) === String(form.client_id) &&
+          m.status === "Active" &&
+          (!editingId || String(m.membership_id) !== String(editingId))
+      )
+    : null;
+
   const loadData = async () => {
     try {
       const [clientsRes, memRes] = await Promise.all([
@@ -66,6 +98,22 @@ export default function AdminMemberships() {
     loadData();
   }, []);
 
+  const handleClientSelect = (clientId) => {
+    const existingActive = memberships
+      .filter((m) => String(m.client_id) === String(clientId) && m.status === "Active")
+      .sort((a, b) => String(b.expiration_date).localeCompare(String(a.expiration_date)))[0];
+
+    const suggestedStart = existingActive
+      ? addOneDay(String(existingActive.expiration_date).slice(0, 10))
+      : getTodayString();
+
+    setForm({
+      ...form,
+      client_id: clientId,
+      start_date: suggestedStart,
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -74,6 +122,15 @@ export default function AdminMemberships() {
 
     if (!editingId && !form.client_id) {
       setMessage({ type: "error", text: "Please select a client first." });
+      return;
+    }
+
+    if (overlappingMembership) {
+      const expStr = String(overlappingMembership.expiration_date).slice(0, 10);
+      setMessage({
+        type: "error",
+        text: `Overlapping membership blocked: ${overlappingMembership.full_name} already has an ${overlappingMembership.status} ${overlappingMembership.membership_type} plan until ${expStr}. Set start date after ${expStr} for advance renewal.`,
+      });
       return;
     }
 
@@ -224,7 +281,7 @@ export default function AdminMemberships() {
             <SearchableClientSelect
               clients={clients}
               value={form.client_id}
-              onChange={(clientId) => setForm({ ...form, client_id: clientId })}
+              onChange={(clientId) => handleClientSelect(clientId)}
               disabled={!!editingId || isSubmitting}
               placeholder={editingId && editingClientName ? editingClientName : "-- Select Client --"}
               showQr={true}
@@ -270,11 +327,11 @@ export default function AdminMemberships() {
           <div style={{ display: "flex", gap: "8px" }}>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || Boolean(overlappingMembership)}
               style={{
                 ...btnPrimary,
-                opacity: isSubmitting ? 0.6 : 1,
-                cursor: isSubmitting ? "not-allowed" : "pointer",
+                opacity: isSubmitting || overlappingMembership ? 0.5 : 1,
+                cursor: isSubmitting || overlappingMembership ? "not-allowed" : "pointer",
               }}
             >
               {isSubmitting ? "Saving..." : editingId ? "Update" : "Assign"}
@@ -291,6 +348,44 @@ export default function AdminMemberships() {
             )}
           </div>
         </form>
+
+        {overlappingMembership && (
+          <div
+            style={{
+              marginTop: "12px",
+              padding: "10px 12px",
+              borderRadius: "8px",
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#991b1b",
+              fontSize: "13px",
+            }}
+          >
+            <strong>Duplicate / Overlapping Plan Blocked:</strong> {overlappingMembership.full_name} already has an{" "}
+            <strong>{overlappingMembership.status} {overlappingMembership.membership_type}</strong> membership (
+            {String(overlappingMembership.start_date).slice(0, 10)} to{" "}
+            {String(overlappingMembership.expiration_date).slice(0, 10)}). Set the start date after{" "}
+            <strong>{String(overlappingMembership.expiration_date).slice(0, 10)}</strong> if this is an advance renewal.
+          </div>
+        )}
+
+        {!overlappingMembership && activeClientPlan && !editingId && (
+          <div
+            style={{
+              marginTop: "12px",
+              padding: "10px 12px",
+              borderRadius: "8px",
+              background: "#fefce8",
+              border: "1px solid #fde047",
+              color: "#854d0e",
+              fontSize: "13px",
+            }}
+          >
+            <strong>Advance Renewal Mode:</strong> {activeClientPlan.full_name} has an active{" "}
+            {activeClientPlan.membership_type} plan ending on{" "}
+            <strong>{String(activeClientPlan.expiration_date).slice(0, 10)}</strong>. Start date was automatically set to the next day to avoid overlap.
+          </div>
+        )}
       </div>
 
       <div style={{ ...cardStyle, marginTop: "20px" }}>

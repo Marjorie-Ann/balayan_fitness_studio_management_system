@@ -16,6 +16,9 @@ export default function AdminPayments() {
   const [form, setForm] = useState({ client_id: "", membership_id: "", amount: "", cash_received: false });
   const [editingPayment, setEditingPayment] = useState(null);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [voidingPayment, setVoidingPayment] = useState(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidLoading, setVoidLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
   const formCardRef = useRef(null);
 
@@ -95,6 +98,14 @@ export default function AdminPayments() {
   };
 
   const handleEditPayment = (p) => {
+    if (p.payment_status === "Paid" || p.payment_status === "Voided") {
+      setMessage({
+        type: "error",
+        text: `Cannot edit a ${p.payment_status} receipt. Use Void instead if an error was made.`,
+      });
+      return;
+    }
+
     if (p.account_status === "Inactive") {
       setMessage({
         type: "error",
@@ -122,6 +133,50 @@ export default function AdminPayments() {
   const cancelEdit = () => {
     setEditingPayment(null);
     setForm({ client_id: "", membership_id: "", amount: "", cash_received: false });
+  };
+
+  const openVoidModal = (p) => {
+    setMessage({ type: "", text: "" });
+    setVoidingPayment(p);
+    setVoidReason("");
+  };
+
+  const handleVoidPayment = async (e) => {
+    e.preventDefault();
+    if (!voidingPayment) return;
+    setMessage({ type: "", text: "" });
+
+    const cleanReason = voidReason.trim();
+    if (cleanReason.length < 3) {
+      setMessage({ type: "error", text: "Please enter a valid reason for voiding (at least 3 characters)." });
+      return;
+    }
+
+    setVoidLoading(true);
+    try {
+      const res = await fetch(`http://localhost:3000/admin/payments/${voidingPayment.payment_id}/void`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ void_reason: cleanReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to void payment.");
+
+      if (editingPayment?.payment_id === voidingPayment.payment_id) {
+        cancelEdit();
+      }
+      setMessage({
+        type: "success",
+        text: `${data.message || "Payment receipt voided."} (${voidingPayment.transaction_id})`,
+      });
+      setVoidingPayment(null);
+      setVoidReason("");
+      loadData();
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    } finally {
+      setVoidLoading(false);
+    }
   };
 
   const handleRecord = async (e) => {
@@ -217,6 +272,7 @@ export default function AdminPayments() {
   };
 
   const handlePrintReceipt = (receipt) => {
+    const isVoided = receipt.payment_status === "Voided";
     const win = window.open("", "_blank");
     win.document.write(`
       <html>
@@ -224,14 +280,16 @@ export default function AdminPayments() {
         <body style="font-family:monospace;padding:30px;max-width:340px;margin:auto;border:1px dashed #333;">
           <h2 style="text-align:center;margin-bottom:4px;">BALAYAN FITNESS STUDIO</h2>
           <p style="text-align:center;margin-top:0;font-size:12px;">Official Cash Receipt</p>
+          ${isVoided ? `<p style="text-align:center;color:#b91c1c;font-weight:bold;border:1px solid #b91c1c;padding:4px;">*** VOIDED RECEIPT ***</p>` : ""}
           <hr/>
           <p><strong>Receipt No:</strong> ${receipt.transaction_id}</p>
           <p><strong>Date:</strong> ${new Date(receipt.payment_date).toLocaleString()}</p>
           <p><strong>Client:</strong> ${receipt.full_name}</p>
           <p><strong>Plan:</strong> ${receipt.membership_type || "Membership Plan"}</p>
           <p><strong>Status:</strong> ${receipt.payment_status}</p>
+          ${isVoided && receipt.void_reason ? `<p><strong>Void Reason:</strong> ${receipt.void_reason}</p>` : ""}
           <hr/>
-          <h3 style="text-align:right;">TOTAL: PHP ${Number(receipt.amount).toFixed(2)}</h3>
+          <h3 style="text-align:right;${isVoided ? "text-decoration:line-through;color:#6b7280;" : ""}">TOTAL: PHP ${Number(receipt.amount).toFixed(2)}</h3>
           <hr/>
           <p style="text-align:center;font-size:12px;">Thank you for training with us!</p>
         </body>
@@ -266,6 +324,7 @@ export default function AdminPayments() {
         numAmt.toFixed(2),
         `₱${numAmt.toFixed(2)}`,
         statusStr,
+        p.void_reason || "",
         formattedDate,
         isoDate,
       ]
@@ -436,6 +495,7 @@ export default function AdminPayments() {
               <option value="">All Status</option>
               <option value="Paid">Paid</option>
               <option value="Pending">Pending</option>
+              <option value="Voided">Voided</option>
             </select>
           </div>
         </div>
@@ -456,6 +516,8 @@ export default function AdminPayments() {
             <tbody>
               {filteredPayments.map((p) => {
                 const isAccountInactive = String(p.account_status || "").trim().toLowerCase() === "inactive";
+                const isVoided = p.payment_status === "Voided";
+                const isPaid = p.payment_status === "Paid";
                 return (
                   <tr
                     key={p.payment_id}
@@ -464,10 +526,12 @@ export default function AdminPayments() {
                       color: "#27272a",
                       background: isAccountInactive
                         ? "#f9fafb"
+                        : isVoided
+                        ? "#fef2f2"
                         : editingPayment?.payment_id === p.payment_id
                         ? "#fbf9f3"
                         : "transparent",
-                      opacity: isAccountInactive ? 0.62 : 1,
+                      opacity: isAccountInactive || isVoided ? 0.72 : 1,
                     }}
                   >
                     <td style={thTd}><code style={{ color: "#3f3f46", background: "#f4f3ef", padding: "2px 6px", borderRadius: "4px" }}>{p.transaction_id}</code></td>
@@ -493,15 +557,22 @@ export default function AdminPayments() {
                       </div>
                     </td>
                     <td style={thTd}>{p.membership_type || "Unlinked"}</td>
-                    <td style={thTd}>₱{Number(p.amount).toFixed(2)}</td>
+                    <td style={{ ...thTd, textDecoration: isVoided ? "line-through" : "none" }}>
+                      ₱{Number(p.amount).toFixed(2)}
+                    </td>
                     <td style={thTd}>
                       <span style={{
                         padding: "4px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "600",
-                        background: p.payment_status === "Paid" ? "#dcfce7" : "#fef3c7",
-                        color: p.payment_status === "Paid" ? "#166534" : "#92400e"
+                        background: isVoided ? "#fee2e2" : isPaid ? "#dcfce7" : "#fef3c7",
+                        color: isVoided ? "#991b1b" : isPaid ? "#166534" : "#92400e"
                       }}>
                         {p.payment_status}
                       </span>
+                      {isVoided && p.void_reason && (
+                        <div style={{ fontSize: "11px", color: "#991b1b", marginTop: "4px", maxWidth: "180px" }}>
+                          Reason: {p.void_reason}
+                        </div>
+                      )}
                     </td>
                     <td style={thTd}>{new Date(p.payment_date).toLocaleDateString()}</td>
                     <td style={thTd}>
@@ -516,12 +587,31 @@ export default function AdminPayments() {
                           >
                             Locked
                           </button>
+                        ) : isVoided ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="Receipt has been voided"
+                            style={btnDisabled}
+                          >
+                            Voided
+                          </button>
                         ) : (
                           <>
-                            <button type="button" onClick={() => handleEditPayment(p)} style={btnSmallAmber}>Edit</button>
                             {p.payment_status === "Pending" && (
-                              <button type="button" onClick={() => handleConfirmPaid(p.payment_id)} style={btnSmallGreen}>Confirm Paid</button>
+                              <>
+                                <button type="button" onClick={() => handleEditPayment(p)} style={btnSmallAmber}>Edit</button>
+                                <button type="button" onClick={() => handleConfirmPaid(p.payment_id)} style={btnSmallGreen}>Confirm Paid</button>
+                              </>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => openVoidModal(p)}
+                              style={btnSmallRed}
+                              title="Void this receipt with a reason"
+                            >
+                              Void
+                            </button>
                           </>
                         )}
                       </div>
@@ -536,6 +626,96 @@ export default function AdminPayments() {
           </table>
         </div>
       </div>
+
+      {/* Void Payment Modal */}
+      {voidingPayment && (
+        <div
+          onClick={() => setVoidingPayment(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(24, 24, 27, 0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: "16px",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#fff",
+              padding: "24px",
+              borderRadius: "12px",
+              border: "1px solid #e4e0d5",
+              borderTop: "4px solid #dc2626",
+              width: "100%",
+              maxWidth: "420px",
+              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
+              color: "#18181b",
+            }}
+          >
+            <h3 style={{ margin: "0 0 6px", fontSize: "18px", color: "#991b1b" }}>
+              Void Official Receipt
+            </h3>
+            <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#52525b" }}>
+              You are voiding <strong>{voidingPayment.transaction_id}</strong> ({voidingPayment.full_name || voidingPayment.client_name} — ₱{Number(voidingPayment.amount).toFixed(2)}). This keeps an audit trail and unlocks the membership plan for re-recording.
+            </p>
+
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
+              {["Wrong amount entered", "Wrong client selected", "Duplicate entry"].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setVoidReason(preset)}
+                  style={{
+                    padding: "4px 8px",
+                    fontSize: "11px",
+                    borderRadius: "6px",
+                    border: "1px solid #d4cfc3",
+                    background: voidReason === preset ? "#fee2e2" : "#f7f5ef",
+                    color: "#27272a",
+                    cursor: "pointer",
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleVoidPayment} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div>
+                <label style={labelStyle}>Reason for Voiding (Required)</label>
+                <input
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                  placeholder="Enter reason (e.g., Wrong amount entered)"
+                  value={voidReason}
+                  onChange={(e) => setVoidReason(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+                <button
+                  type="button"
+                  onClick={() => setVoidingPayment(null)}
+                  style={btnCancel}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={voidLoading}
+                  style={{ ...btnSmallRed, padding: "10px 16px", fontSize: "14px" }}
+                >
+                  {voidLoading ? "Voiding..." : "Confirm Void"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Official Receipt Modal */}
       {selectedReceipt && (
@@ -558,7 +738,7 @@ export default function AdminPayments() {
               padding: "24px",
               borderRadius: "12px",
               border: "1px solid #e4e0d5",
-              borderTop: "4px solid #d4a72c",
+              borderTop: selectedReceipt.payment_status === "Voided" ? "4px solid #dc2626" : "4px solid #d4a72c",
               width: "360px",
               fontFamily: "monospace",
               boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
@@ -568,6 +748,11 @@ export default function AdminPayments() {
             <div style={{ textAlign: "center", borderBottom: "1px dashed #a1a1aa", paddingBottom: "12px", marginBottom: "12px" }}>
               <h3 style={{ margin: 0, fontSize: "16px", color: "#18181b" }}>BALAYAN FITNESS STUDIO</h3>
               <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#52525b" }}>Official Cash Receipt</p>
+              {selectedReceipt.payment_status === "Voided" && (
+                <div style={{ marginTop: "6px", padding: "3px 8px", background: "#fee2e2", color: "#991b1b", fontWeight: "bold", fontSize: "12px", borderRadius: "4px" }}>
+                  *** VOIDED RECEIPT ***
+                </div>
+              )}
             </div>
 
             <div style={{ fontSize: "13px", lineHeight: "1.8" }}>
@@ -576,9 +761,12 @@ export default function AdminPayments() {
               <div><strong>Client:</strong> {selectedReceipt.full_name || selectedReceipt.client_name}</div>
               <div><strong>Plan:</strong> {selectedReceipt.membership_type || "Unlinked"}</div>
               <div><strong>Status:</strong> {selectedReceipt.payment_status}</div>
+              {selectedReceipt.payment_status === "Voided" && selectedReceipt.void_reason && (
+                <div style={{ color: "#991b1b" }}><strong>Void Reason:</strong> {selectedReceipt.void_reason}</div>
+              )}
             </div>
 
-            <div style={{ borderTop: "1px dashed #a1a1aa", borderBottom: "1px dashed #a1a1aa", padding: "10px 0", margin: "12px 0", display: "flex", justifyContent: "space-between", fontSize: "15px", fontWeight: "bold" }}>
+            <div style={{ borderTop: "1px dashed #a1a1aa", borderBottom: "1px dashed #a1a1aa", padding: "10px 0", margin: "12px 0", display: "flex", justifyContent: "space-between", fontSize: "15px", fontWeight: "bold", textDecoration: selectedReceipt.payment_status === "Voided" ? "line-through" : "none" }}>
               <span>TOTAL PAID:</span>
               <span>₱{Number(selectedReceipt.amount).toFixed(2)}</span>
             </div>
@@ -610,6 +798,7 @@ const btnCancel = { padding: "10px 16px", background: "#ece8de", color: "#27272a
 const btnSmallDark = { padding: "5px 10px", background: "#1f2226", color: "#f5d061", border: "1px solid #c59b27", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const btnSmallAmber = { padding: "5px 10px", background: "#d4a72c", color: "#18181b", border: "1px solid #b88e1d", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const btnSmallGreen = { padding: "5px 10px", background: "#15803d", color: "#ffffff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
+const btnSmallRed = { padding: "5px 10px", background: "#dc2626", color: "#ffffff", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" };
 const btnDisabled = { padding: "5px 10px", background: "#e5e7eb", color: "#6b7280", border: "1px solid #d1d5db", borderRadius: "6px", cursor: "not-allowed", fontSize: "12px", fontWeight: "600" };
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "14px" };
 const thTd = { padding: "10px 12px" };
