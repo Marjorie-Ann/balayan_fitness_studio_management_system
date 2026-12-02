@@ -26,7 +26,7 @@ export const updatePassword = async (userId, hashedPassword) => {
     return result.affectedRows;
 };
 
-// 2.2.1 Display membership information (Updated with dynamic expiration check)
+// 2.2.1 Membership information (Updated with dynamic expiration check)
 export const findMembershipByClientId = async (clientId) => {
     const [rows] = await pool.query(
         `SELECT membership_id, membership_type, start_date, expiration_date,
@@ -37,7 +37,7 @@ export const findMembershipByClientId = async (clientId) => {
     return rows;
 };
 
-// 2.2.2 Generate and display individual QR code
+// 2.2.2 Individual QR code
 export const findClientQrById = async (clientId) => {
     const [rows] = await pool.query(
         "SELECT client_id, full_name, qr_code FROM clients WHERE client_id = ?",
@@ -46,15 +46,65 @@ export const findClientQrById = async (clientId) => {
     return rows;
 };
 
-// 2.3.1 Display trainer availability
-export const fetchAvailableTrainerSlots = async () => {
+// Auto-reject pending appointments older than 1 hour (with NO rejection_reason) and free up slot
+export const autoRejectExpiredPendingAppointments = async () => {
+    try {
+        const [expiredRows] = await pool.query(
+            `SELECT appointment_id, availability_id 
+             FROM appointments 
+             WHERE appointment_status = 'Pending' 
+             AND created_at <= DATE_SUB(NOW(), INTERVAL 1 HOUR)`
+        );
+
+        for (const appt of expiredRows) {
+            await pool.query(
+                `UPDATE appointments 
+                 SET appointment_status = 'Rejected', rejection_reason = NULL 
+                 WHERE appointment_id = ? AND appointment_status = 'Pending'`,
+                [appt.appointment_id]
+            );
+
+            if (appt.availability_id) {
+                await pool.query(
+                    "UPDATE trainer_availability SET slot_status = 'Available' WHERE availability_id = ?",
+                    [appt.availability_id]
+                );
+            }
+        }
+    } catch (err) {
+        console.error("Auto-reject check skipped or error:", err.message);
+    }
+};
+
+// 2.3.1 Trainer availability (Excludes trainers who manually rejected this client with a reason)
+export const fetchAvailableTrainerSlots = async (clientId = null) => {
+    if (clientId) {
+        const [rows] = await pool.query(
+            `SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name, ta.available_date, ta.start_time, ta.end_time
+             FROM trainer_availability ta
+             JOIN trainers t ON ta.trainer_id = t.trainer_id
+             WHERE ta.slot_status = 'Available'
+             AND t.trainer_id NOT IN (
+                 SELECT DISTINCT trainer_id
+                 FROM appointments
+                 WHERE client_id = ?
+                 AND appointment_status = 'Rejected'
+                 AND rejection_reason IS NOT NULL
+                 AND TRIM(rejection_reason) != ''
+             )
+             ORDER BY ta.available_date ASC, ta.start_time ASC`,
+            [clientId]
+        );
+        return rows;
+    }
+
     const [rows] = await pool.query(
         "SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name, ta.available_date, ta.start_time, ta.end_time FROM trainer_availability ta JOIN trainers t ON ta.trainer_id = t.trainer_id WHERE ta.slot_status = 'Available' ORDER BY ta.available_date ASC, ta.start_time ASC"
     );
     return rows;
 };
 
-// 2.3.2 Implement appointment request
+// 2.3.2 Appointment request
 export const checkActiveMembership = async (clientId) => {
     const [rows] = await pool.query(
         "SELECT * FROM memberships WHERE client_id = ? AND status = 'Active' AND expiration_date >= CURDATE()",
@@ -73,7 +123,7 @@ export const findAvailabilityById = async (availabilityId) => {
 
 export const checkDuplicateAppointment = async (clientId, availabilityId) => {
     const [rows] = await pool.query(
-        "SELECT * FROM appointments WHERE client_id = ? AND availability_id = ? AND appointment_status != 'Rejected'",
+        "SELECT * FROM appointments WHERE client_id = ? AND availability_id = ? AND appointment_status NOT IN ('Rejected', 'Cancelled')",
         [clientId, availabilityId]
     );
     return rows;
@@ -104,7 +154,7 @@ export const insertAppointment = async (data) => {
         );
     }
 
-    // 2. Mag-send ng notification sa napiling Trainer (columns: user_id, title, message, is_read)
+    // 2. Mag-send ng notification sa napiling Trainer (aligned sa Objective 3.6.1)
     const [trainerRows] = await pool.query(
         "SELECT user_id FROM trainers WHERE trainer_id = ?",
         [data.trainer_id]
@@ -133,13 +183,39 @@ export const insertAppointment = async (data) => {
     return result.insertId;
 };
 
-// 2.3.3 Display appointment status and schedule change request (includes referral_reason)
+// 2.3.3 Appointment status, schedule change request, and cancellation
 export const findAppointmentsByClientId = async (clientId) => {
-    const [rows] = await pool.query(
-        "SELECT a.appointment_id, t.full_name AS trainer_name, a.appointment_date, a.start_time, a.end_time, a.appointment_status AS status, a.rejection_reason, a.referral_reason, a.requested_new_availability_id, a.change_request_status FROM appointments a JOIN trainers t ON a.trainer_id = t.trainer_id WHERE a.client_id = ? ORDER BY a.appointment_date DESC, a.start_time DESC",
-        [clientId]
-    );
-    return rows;
+    try {
+        const [rows] = await pool.query(
+            `SELECT a.appointment_id, a.trainer_id, a.availability_id,
+                    t.full_name AS trainer_name,
+                    rt.full_name AS referred_by_trainer_name,
+                    a.appointment_date, a.start_time, a.end_time,
+                    a.appointment_status AS status, a.rejection_reason,
+                    a.requested_new_availability_id, a.change_request_status
+             FROM appointments a
+             JOIN trainers t ON a.trainer_id = t.trainer_id
+             LEFT JOIN trainers rt ON a.referred_by_trainer_id = rt.trainer_id
+             WHERE a.client_id = ?
+             ORDER BY a.appointment_date DESC, a.start_time DESC`,
+            [clientId]
+        );
+        return rows;
+    } catch (err) {
+        const [rows] = await pool.query(
+            `SELECT a.appointment_id, a.trainer_id, a.availability_id,
+                    t.full_name AS trainer_name,
+                    a.appointment_date, a.start_time, a.end_time,
+                    a.appointment_status AS status, a.rejection_reason,
+                    a.requested_new_availability_id, a.change_request_status
+             FROM appointments a
+             JOIN trainers t ON a.trainer_id = t.trainer_id
+             WHERE a.client_id = ?
+             ORDER BY a.appointment_date DESC, a.start_time DESC`,
+            [clientId]
+        );
+        return rows;
+    }
 };
 
 export const findAppointmentById = async (appointmentId) => {
@@ -158,7 +234,32 @@ export const updateScheduleChangeRequest = async (appointmentId, newAvailability
     return result.affectedRows;
 };
 
-// 2.4.1 Display fitness progress records
+// 100% WBS-Aligned: Updates status to 'Cancelled' and frees slot without extra non-WBS notification inserts
+export const cancelAppointmentById = async (appointmentId) => {
+    const [rows] = await pool.query(
+        "SELECT availability_id, appointment_status FROM appointments WHERE appointment_id = ?",
+        [appointmentId]
+    );
+
+    if (rows.length === 0) return 0;
+    const appt = rows[0];
+
+    const [result] = await pool.query(
+        "UPDATE appointments SET appointment_status = 'Cancelled', change_request_status = 'None' WHERE appointment_id = ?",
+        [appointmentId]
+    );
+
+    if (result.affectedRows > 0 && appt.availability_id) {
+        await pool.query(
+            "UPDATE trainer_availability SET slot_status = 'Available' WHERE availability_id = ?",
+            [appt.availability_id]
+        );
+    }
+
+    return result.affectedRows;
+};
+
+// 2.4.1 Fitness progress records
 export const findFitnessProgressByClientId = async (clientId) => {
     const [rows] = await pool.query(
         "SELECT fp.progress_id, fp.height_cm, fp.weight_kg, fp.bmi, fp.remarks, fp.recorded_date, t.full_name AS trainer_name FROM fitness_progress fp LEFT JOIN trainers t ON fp.trainer_id = t.trainer_id WHERE fp.client_id = ? ORDER BY fp.recorded_date DESC",
@@ -167,7 +268,7 @@ export const findFitnessProgressByClientId = async (clientId) => {
     return rows;
 };
 
-// 2.5.1 Implement client notifications
+// 2.5.1 Client notifications
 export const findNotificationsByUserId = async (userId) => {
     const [rows] = await pool.query(
         "SELECT notification_id, title, message, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC",
