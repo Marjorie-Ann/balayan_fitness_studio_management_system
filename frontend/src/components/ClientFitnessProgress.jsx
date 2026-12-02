@@ -1,4 +1,4 @@
-// Objective 2.4.1: Display fitness progress records
+// Objective 2.4.1: Fitness progress records
 const ClientFitnessProgress = ({ records }) => {
   const formatDate = (dateStr) =>
     new Date(dateStr).toLocaleDateString("en-US", {
@@ -18,7 +18,7 @@ const ClientFitnessProgress = ({ records }) => {
   if (!records || records.length === 0) {
     return (
       <div className="dash-box">
-        <h3>Display Fitness Progress Records</h3>
+        <h3>Fitness Progress Records</h3>
         <p className="table-empty">No fitness progress records yet.</p>
       </div>
     );
@@ -28,7 +28,7 @@ const ClientFitnessProgress = ({ records }) => {
 
   return (
     <div className="dash-box">
-      <h3>Display Fitness Progress Records</h3>
+      <h3>Fitness Progress Records</h3>
 
       <div className="client-progress-summary">
         <div className="client-info-tile">
