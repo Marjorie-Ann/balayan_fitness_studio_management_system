@@ -183,13 +183,14 @@ export const insertAppointment = async (data) => {
     return result.insertId;
 };
 
-// 2.3.3 Appointment status, schedule change request, and cancellation
+// 2.3.3 Appointment status, schedule change request, and cancellation (Includes referred_by_trainer_name & referral_reason)
 export const findAppointmentsByClientId = async (clientId) => {
     try {
         const [rows] = await pool.query(
             `SELECT a.appointment_id, a.trainer_id, a.availability_id,
                     t.full_name AS trainer_name,
                     rt.full_name AS referred_by_trainer_name,
+                    a.referral_reason,
                     a.appointment_date, a.start_time, a.end_time,
                     a.appointment_status AS status, a.rejection_reason,
                     a.requested_new_availability_id, a.change_request_status
@@ -234,7 +235,6 @@ export const updateScheduleChangeRequest = async (appointmentId, newAvailability
     return result.affectedRows;
 };
 
-// 100% WBS-Aligned: Updates status to 'Cancelled' and frees slot without extra non-WBS notification inserts
 export const cancelAppointmentById = async (appointmentId) => {
     const [rows] = await pool.query(
         "SELECT availability_id, appointment_status FROM appointments WHERE appointment_id = ?",
