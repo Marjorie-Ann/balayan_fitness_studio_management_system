@@ -98,7 +98,14 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
 
                 return (
                   <tr key={appt.appointment_id}>
-                    <td>{appt.trainer_name}</td>
+                    <td>
+                      {appt.trainer_name}
+                      {appt.referral_reason && (
+                        <p className="client-change-note">
+                          Referred Reason: {appt.referral_reason}
+                        </p>
+                      )}
+                    </td>
                     <td>{formatDate(appt.appointment_date)}</td>
                     <td>
                       {formatTime(appt.start_time)} - {formatTime(appt.end_time)}
