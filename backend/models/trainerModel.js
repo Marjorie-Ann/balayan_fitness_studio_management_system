@@ -136,10 +136,10 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
     const appt = apptRows[0];
     const newTrainer = newTrainerRows[0];
 
-    // 1. Ilipat ang appointment sa bagong trainer at i-save ang referral_reason
+    // 1. Ilipat ang appointment sa bagong trainer at i-save ang referred_by_trainer_id + referral_reason
     await pool.query(
-        'UPDATE appointments SET trainer_id = ?, referral_reason = ? WHERE appointment_id = ?',
-        [newTrainer.trainer_id, referralReason, appointmentId]
+        'UPDATE appointments SET trainer_id = ?, referred_by_trainer_id = ?, referral_reason = ? WHERE appointment_id = ?',
+        [newTrainer.trainer_id, appt.old_trainer_id, referralReason, appointmentId]
     );
 
     // 2. Ilipat din ang naka-book na slot sa trainer_availability kung naka-link
@@ -154,6 +154,7 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
         message: `Client ${appt.client_name} successfully referred to ${newTrainer.full_name}.`,
         new_trainer_id: newTrainer.trainer_id,
         new_trainer_name: newTrainer.full_name,
+        referred_by_trainer_id: appt.old_trainer_id,
         referral_reason: referralReason
     };
 };
