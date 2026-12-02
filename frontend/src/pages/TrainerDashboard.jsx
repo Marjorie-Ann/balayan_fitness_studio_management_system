@@ -374,6 +374,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
         </header>
 
         <main className="dash-content">
+
           {/* TAB 1: COMPLETE DASHBOARD OVERVIEW */}
           {activeTab === "overview" && (
             <>
@@ -404,7 +405,7 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                 </div>
 
                 <div className="summary-card">
-                  <span className="summary-label">Progress Records</span>
+                  <span className="summary-label">Fitness Progress Records</span>
                   <strong className="summary-value">{totalProgressCount}</strong>
                 </div>
 
