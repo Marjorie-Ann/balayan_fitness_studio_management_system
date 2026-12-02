@@ -2,40 +2,13 @@
 // Objective 2.3.2: Implement appointment request
 import { useState } from "react";
 
-const AUTO_REJECT_REASON = "Trainer is unavailable, please choose another trainer";
-
-const TrainerAppointmentRequest = ({ clientId, slots, appointments = [], onAppointmentBooked }) => {
+const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => {
   const [selectedTrainer, setSelectedTrainer] = useState("");
   const [selectedSlotId, setSelectedSlotId] = useState("");
   const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  const rejectedTrainerIds = new Set(
-    (appointments || [])
-      .filter((appt) => {
-        const status = appt.status || appt.appointment_status;
-        const reason = (appt.rejection_reason || "").trim();
-        return status === "Rejected" && reason !== "" && reason !== AUTO_REJECT_REASON;
-      })
-      .map((appt) => String(appt.trainer_id))
-  );
-
-  const rejectedTrainerNames = new Set(
-    (appointments || [])
-      .filter((appt) => {
-        const status = appt.status || appt.appointment_status;
-        const reason = (appt.rejection_reason || "").trim();
-        return status === "Rejected" && reason !== "" && reason !== AUTO_REJECT_REASON;
-      })
-      .map((appt) => (appt.trainer_name || "").toLowerCase().trim())
-  );
-
-  const allowedSlots = (slots || []).filter((slot) => {
-    const isIdRejected = slot.trainer_id && rejectedTrainerIds.has(String(slot.trainer_id));
-    const isNameRejected =
-      slot.trainer_name && rejectedTrainerNames.has(slot.trainer_name.toLowerCase().trim());
-    return !isIdRejected && !isNameRejected;
-  });
+  const allowedSlots = slots || [];
 
   // Extract unique trainers from available slots
   const trainers = Array.from(
@@ -92,7 +65,6 @@ const TrainerAppointmentRequest = ({ clientId, slots, appointments = [], onAppoi
         setSelectedSlotId("");
         if (onAppointmentBooked) onAppointmentBooked();
       } else {
-        // Displays backend error (e.g. expired membership, duplicate request, or slot taken)
         setFeedback({
           type: "error",
           text: data.error || "Unable to submit appointment request.",
