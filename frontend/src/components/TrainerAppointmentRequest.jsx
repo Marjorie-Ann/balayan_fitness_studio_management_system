@@ -78,7 +78,7 @@ const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => 
 
   return (
     <div className="dash-box">
-      <h3>Trainer Availability & Implement Appointment Request</h3>
+      <h3>Trainer Availability & Appointment Request</h3>
 
       {slots.length === 0 ? (
         <p className="table-empty">No available trainer slots at the moment.</p>
