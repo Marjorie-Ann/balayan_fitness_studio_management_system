@@ -204,10 +204,13 @@ export const createMembership = async (membershipData) => {
         expiration_date
     );
     if (existingMembership) {
-        throw new ValidationError(
-            `${client.full_name} already has an ${existingMembership.status} ${existingMembership.membership_type} membership (${existingMembership.start_date} to ${existingMembership.expiration_date}).`,
-            409
-        );
+        const isValidAdvanceRenewal = start_date > existingMembership.expiration_date;
+        if (!isValidAdvanceRenewal) {
+            throw new ValidationError(
+                `${client.full_name} already has an ${existingMembership.status} ${existingMembership.membership_type} membership (${existingMembership.start_date} to ${existingMembership.expiration_date}). Set start date after ${existingMembership.expiration_date} for advance renewal.`,
+                409
+            );
+        }
     }
 
     const membershipId = await adminModel.createMembership({
