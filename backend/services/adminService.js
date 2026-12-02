@@ -291,6 +291,76 @@ export const deleteUserAccount = async (userId) => {
     return { user_id: existingUser.user_id, username: existingUser.username, role: existingUser.role };
 };
 
+export const updateUserAccountDetails = async (userId, data) => {
+    const existingUser = await adminModel.findUserById(userId);
+    if (!existingUser) {
+        throw new ValidationError("User account not found.", 404);
+    }
+
+    if (existingUser.role === "Admin") {
+        throw new ValidationError("The Admin account cannot be edited here.", 403);
+    }
+
+    if (existingUser.account_status === "Inactive") {
+        throw new ValidationError("Cannot edit an inactive account. Activate it first.", 403);
+    }
+
+    const full_name = String(data.full_name || "").trim();
+    const email = String(data.email || "").trim().toLowerCase();
+    const contact_number = String(data.contact_number || "").trim();
+    const username = String(data.username || "").trim();
+
+    if (!full_name || !email || !contact_number || !username) {
+        throw new ValidationError("All fields (full_name, email, contact_number, username) are required.", 400);
+    }
+
+    if (!validator.isEmail(email) || !email.endsWith("@gmail.com")) {
+        throw new ValidationError("Email must be a valid @gmail.com address.", 400);
+    }
+
+    if (!/^\d{11}$/.test(contact_number)) {
+        throw new ValidationError("Contact number must be exactly 11 digits.", 400);
+    }
+
+    const duplicateUsername = await adminModel.findUserByUsernameExcludingId(username, userId);
+    if (duplicateUsername) {
+        throw new ValidationError("Username is already taken by another account.", 409);
+    }
+
+    if (existingUser.role === "Client") {
+        const duplicateEmail = await adminModel.findClientByEmailExcludingUserId(email, userId);
+        if (duplicateEmail) {
+            throw new ValidationError("Email is already registered to another client.", 409);
+        }
+        await adminModel.updateClientAccountDetails(userId, {
+            username,
+            full_name,
+            email,
+            contact_number,
+        });
+    } else if (existingUser.role === "Trainer") {
+        const duplicateEmail = await adminModel.findTrainerByEmailExcludingUserId(email, userId);
+        if (duplicateEmail) {
+            throw new ValidationError("Email is already registered to another trainer.", 409);
+        }
+        await adminModel.updateTrainerAccountDetails(userId, {
+            username,
+            full_name,
+            email,
+            contact_number,
+        });
+    }
+
+    return {
+        user_id: Number(userId),
+        role: existingUser.role,
+        username,
+        full_name,
+        email,
+        contact_number,
+    };
+};
+
 // ==========================================
 // 1.4 CASH PAYMENT MANAGEMENT SERVICES
 // ==========================================
@@ -472,6 +542,12 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     if (!existing) {
         throw new ValidationError("Payment record not found.", 404);
     }
+    if (existing.payment_status === "Paid" || existing.payment_status === "Voided") {
+        throw new ValidationError(
+            `Cannot edit a ${existing.payment_status} receipt. Void the transaction instead if an error was made.`,
+            403
+        );
+    }
     if (existing.account_status === "Inactive") {
         throw new ValidationError(
             `Cannot edit payment because ${existing.full_name}'s account is inactive.`,
@@ -540,6 +616,26 @@ export const updateCashPayment = async (paymentId, paymentData) => {
     return await adminModel.findPaymentById(paymentId);
 };
 
+// Void a payment record (real-life cash control: lock Paid receipts, void with reason)
+export const voidCashPayment = async (paymentId, voidReasonInput) => {
+    const existing = await adminModel.findPaymentById(paymentId);
+    if (!existing) {
+        throw new ValidationError("Payment record not found.", 404);
+    }
+
+    if (existing.payment_status === "Voided") {
+        throw new ValidationError("This payment receipt is already voided.", 400);
+    }
+
+    const reason = String(voidReasonInput || "").trim();
+    if (!reason || reason.length < 3) {
+        throw new ValidationError("Please provide a valid reason for voiding this payment (at least 3 characters).", 400);
+    }
+
+    await adminModel.voidPaymentById(paymentId, reason);
+    return await adminModel.findPaymentById(paymentId);
+};
+
 // ==========================================
 // 1.5 QR CODE ATTENDANCE MANAGEMENT SERVICES
 // ==========================================
@@ -577,6 +673,15 @@ export const scanQrAttendance = async (qrCodeInput) => {
         }
         throw new ValidationError(
             `Access denied. ${client.full_name} has no active membership record.`,
+            403
+        );
+    }
+
+    // 3.5 Real-life rule: Paid muna bago scan (verify that active membership has a Paid receipt)
+    const paidReceipt = await adminModel.findPaidPaymentByMembershipId(activeMembership.membership_id);
+    if (!paidReceipt) {
+        throw new ValidationError(
+            `Access denied. ${client.full_name}'s ${activeMembership.membership_type} membership is not yet paid. Please settle the cash payment first.`,
             403
         );
     }

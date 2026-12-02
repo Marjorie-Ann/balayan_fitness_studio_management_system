@@ -87,6 +87,15 @@ export const deleteUserAccount = async (req, res) => {
     }
 };
 
+export const updateUserAccountDetails = async (req, res) => {
+    try {
+        const data = await adminService.updateUserAccountDetails(req.params.id, req.body);
+        return res.status(200).json({ success: true, message: "Account details updated.", data });
+    } catch (err) {
+        return handleError(res, err);
+    }
+};
+
 // ==================== MEMBERSHIP MANAGEMENT ====================
 export const createMembership = async (req, res) => {
     try {
@@ -147,6 +156,16 @@ export const updateCashPayment = async (req, res) => {
     try {
         const data = await adminService.updateCashPayment(req.params.id, req.body);
         return res.status(200).json({ success: true, message: "Payment updated.", data });
+    } catch (err) {
+        return handleError(res, err);
+    }
+};
+
+export const voidCashPayment = async (req, res) => {
+    try {
+        const reason = req.body.void_reason || req.body.reason;
+        const data = await adminService.voidCashPayment(req.params.id, reason);
+        return res.status(200).json({ success: true, message: "Payment receipt voided.", data });
     } catch (err) {
         return handleError(res, err);
     }

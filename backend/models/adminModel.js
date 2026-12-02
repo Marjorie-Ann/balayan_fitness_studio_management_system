@@ -156,6 +156,82 @@ export const getAllClients = async () => {
     return rows;
 };
 
+// ==================== EDIT ACCOUNT DETAILS (ADD-ON) ====================
+
+export const findUserByUsernameExcludingId = async (username, excludeUserId) => {
+    const [rows] = await pool.query(
+        "SELECT user_id FROM users WHERE username = ? AND user_id != ?",
+        [username, excludeUserId]
+    );
+    return rows[0];
+};
+
+export const findClientByEmailExcludingUserId = async (email, excludeUserId) => {
+    const [rows] = await pool.query(
+        "SELECT client_id FROM clients WHERE email = ? AND user_id != ?",
+        [email, excludeUserId]
+    );
+    return rows[0];
+};
+
+export const findTrainerByEmailExcludingUserId = async (email, excludeUserId) => {
+    const [rows] = await pool.query(
+        "SELECT trainer_id FROM trainers WHERE email = ? AND user_id != ?",
+        [email, excludeUserId]
+    );
+    return rows[0];
+};
+
+export const updateClientAccountDetails = async (userId, { username, full_name, email, contact_number }) => {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        await connection.query(
+            "UPDATE users SET username = ? WHERE user_id = ?",
+            [username, userId]
+        );
+
+        await connection.query(
+            "UPDATE clients SET full_name = ?, email = ?, contact_number = ? WHERE user_id = ?",
+            [full_name, email, contact_number, userId]
+        );
+
+        await connection.commit();
+        return true;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
+export const updateTrainerAccountDetails = async (userId, { username, full_name, email, contact_number }) => {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        await connection.query(
+            "UPDATE users SET username = ? WHERE user_id = ?",
+            [username, userId]
+        );
+
+        await connection.query(
+            "UPDATE trainers SET full_name = ?, email = ?, contact_number = ? WHERE user_id = ?",
+            [full_name, email, contact_number, userId]
+        );
+
+        await connection.commit();
+        return true;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
 // ==========================================
 // 1.3 MEMBERSHIP MANAGEMENT
 // ==========================================
@@ -215,6 +291,29 @@ export const findOverlappingOrActiveMembership = async (clientId, startDate, exp
          ORDER BY expiration_date DESC
          LIMIT 1`,
         [clientId, expirationDate, startDate]
+    );
+    return rows[0];
+};
+
+// Check kung may active o overlapping membership excluding specific membership_id (for edits)
+export const findOverlappingOrActiveMembershipExcludingId = async (clientId, startDate, expirationDate, excludeMembershipId) => {
+    const [rows] = await db.query(
+        `SELECT 
+            membership_id,
+            membership_type,
+            DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
+            DATE_FORMAT(expiration_date, '%Y-%m-%d') AS expiration_date,
+            status
+         FROM memberships
+         WHERE client_id = ?
+           AND membership_id != ?
+           AND (
+               (status = 'Active' AND expiration_date >= CURDATE() AND ? <= expiration_date)
+               OR (start_date <= ? AND expiration_date >= ?)
+           )
+         ORDER BY expiration_date DESC
+         LIMIT 1`,
+        [clientId, excludeMembershipId, startDate, expirationDate, startDate]
     );
     return rows[0];
 };
@@ -354,6 +453,7 @@ export const findPaymentById = async (paymentId) => {
             p.amount,
             'Cash' AS payment_method,
             p.payment_status,
+            p.void_reason,
             DATE_FORMAT(p.payment_date, '%Y-%m-%d %H:%i:%s') AS payment_date
          FROM payments p
          INNER JOIN clients c ON p.client_id = c.client_id
@@ -380,6 +480,7 @@ export const getAllPayments = async ({ search, date, status } = {}) => {
             p.amount,
             'Cash' AS payment_method,
             p.payment_status,
+            p.void_reason,
             DATE_FORMAT(p.payment_date, '%Y-%m-%d %H:%i:%s') AS payment_date
         FROM payments p
         INNER JOIN clients c ON p.client_id = c.client_id
@@ -396,15 +497,13 @@ export const getAllPayments = async ({ search, date, status } = {}) => {
         params.push(wildcard, wildcard);
     }
 
-
-
     // Filter by specific payment date (YYYY-MM-DD)
     if (date && date.trim() !== "") {
         query += ` AND DATE(p.payment_date) = ?`;
         params.push(date.trim());
     }
 
-    // Filter by payment status ('Paid' or 'Pending')
+    // Filter by payment status ('Paid', 'Pending', or 'Voided')
     if (status && status.trim() !== "") {
         query += ` AND p.payment_status = ?`;
         params.push(status.trim());
@@ -454,6 +553,17 @@ export const findPaidPaymentByMembershipId = async (membershipId, excludePayment
     query += ` LIMIT 1`;
     const [rows] = await db.query(query, params);
     return rows[0];
+};
+
+// Void a payment record (audit trail: keeps record as 'Voided' with reason)
+export const voidPaymentById = async (paymentId, voidReason) => {
+    const [result] = await db.query(
+        `UPDATE payments 
+         SET payment_status = 'Voided', void_reason = ?
+         WHERE payment_id = ?`,
+        [voidReason, paymentId]
+    );
+    return result.affectedRows;
 };
 
 // ==========================================
