@@ -2,7 +2,7 @@ import pool from '../config/db.js';
 
 const AUTO_REJECT_REASON = 'Trainer is unavailable, please choose another trainer';
 
-// Helper: Convert 24-hour DB time (e.g. "09:00:00" or "17:00:00") to 12-hour format ("9:00 AM" or "5:00 PM")
+// Convert 24-hour DB time (e.g. "09:00:00" or "17:00:00") to 12-hour format ("9:00 AM" or "5:00 PM")
 const formatTime12Hour = (timeStr) => {
     if (!timeStr) return '';
     const parts = String(timeStr).split(':');
@@ -14,7 +14,7 @@ const formatTime12Hour = (timeStr) => {
     return `${displayHour}:${minute} ${ampm}`;
 };
 
-// Helper: Format date in local timezone (YYYY-MM-DD) without UTC day shift
+// Format date in local timezone (YYYY-MM-DD) without UTC day shift
 const formatLocalDate = (dateVal) => {
     if (!dateVal) return '';
     if (typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
@@ -135,8 +135,38 @@ export const autoRejectExpiredPendingAppointments = async () => {
     }
 };
 
-// 2.3.1 Trainer availability (Shows all Available trainer slots)
+// 2.3.1 Trainer availability (Excludes only the specific slot rejected for this client; other slots remain visible)
 export const fetchAvailableTrainerSlots = async (clientId = null) => {
+    if (clientId) {
+        const [rows] = await pool.query(
+            `SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name,
+                    DATE_FORMAT(ta.available_date, '%Y-%m-%d') AS available_date,
+                    ta.start_time, ta.end_time
+             FROM trainer_availability ta
+             JOIN trainers t ON ta.trainer_id = t.trainer_id
+             WHERE LOWER(TRIM(ta.slot_status)) = 'available'
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM appointments a
+                   WHERE a.client_id = ?
+                     AND a.appointment_status = 'Rejected'
+                     AND (a.rejection_reason IS NULL OR a.rejection_reason <> ?)
+                     AND (
+                         a.availability_id = ta.availability_id
+                         OR (
+                             a.trainer_id = ta.trainer_id
+                             AND a.appointment_date = ta.available_date
+                             AND a.start_time = ta.start_time
+                             AND a.end_time = ta.end_time
+                         )
+                     )
+               )
+             ORDER BY ta.available_date ASC, ta.start_time ASC`,
+            [clientId, AUTO_REJECT_REASON]
+        );
+        return rows;
+    }
+
     const [rows] = await pool.query(
         `SELECT ta.availability_id, t.trainer_id, t.full_name AS trainer_name,
                 DATE_FORMAT(ta.available_date, '%Y-%m-%d') AS available_date,
