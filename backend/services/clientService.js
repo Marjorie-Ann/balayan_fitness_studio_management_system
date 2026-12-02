@@ -166,8 +166,8 @@ export const requestScheduleChange = async (data) => {
         throw new ValidationError("Schedule change is only allowed after the trainer accepts your appointment", 400);
     }
 
-    if (appointment[0].change_request_status === 'Pending') {
-        throw new ValidationError("A schedule change request is already pending for this appointment", 400);
+    if (Number(appointment[0].availability_id) === Number(data.requested_new_availability_id)) {
+        throw new ValidationError("Please select a different schedule slot", 400);
     }
 
     const newSlot = await clientModel.findAvailabilityById(data.requested_new_availability_id);
@@ -175,11 +175,15 @@ export const requestScheduleChange = async (data) => {
         throw new ValidationError("Requested new time slot is not available", 400);
     }
 
-    if (newSlot[0].trainer_id !== appointment[0].trainer_id) {
+    if (Number(newSlot[0].trainer_id) !== Number(appointment[0].trainer_id)) {
         throw new ValidationError("Schedule change must be within the same trainer's available slots", 400);
     }
 
     const updated = await clientModel.updateScheduleChangeRequest(data.appointment_id, data.requested_new_availability_id);
+    if (!updated) {
+        throw new ValidationError("Failed to reschedule appointment. Please try again.", 400);
+    }
+
     return updated;
 };
 

@@ -1,61 +1,113 @@
 import { useState } from "react";
 
+const formatTime12Hour = (timeStr) => {
+  if (!timeStr) return "";
+  const [hoursStr, minutesStr] = String(timeStr).split(":");
+  let hours = parseInt(hoursStr, 10);
+  const minutes = minutesStr || "00";
+  const period = hours >= 12 ? "PM" : "AM";
+  hours = hours % 12 || 12;
+  return `${hours}:${minutes} ${period}`;
+};
+
+const formatLocalDate = (dateVal) => {
+  if (!dateVal) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateVal).trim())) {
+    return String(dateVal).trim();
+  }
+  const d = new Date(dateVal);
+  if (isNaN(d)) return String(dateVal).split("T")[0];
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const TrainerAppointments = ({
-  appointments,
+  appointments = [],
+  setAppointments,
   isExpanded = false,
   onRefresh,
 }) => {
-  const [selectedApp, setSelectedApp] = useState(null);
+  const [selectedAppt, setSelectedAppt] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const openReviewModal = (app) => {
-    setSelectedApp(app);
-    setRejectionReason(app.rejection_reason || "");
+  const openReviewModal = (appt) => {
+    setSelectedAppt(appt);
+    setRejectionReason(appt.rejection_reason || "");
   };
 
-  const closeReviewModal = () => {
-    setSelectedApp(null);
+  const closeModal = () => {
+    setSelectedAppt(null);
     setRejectionReason("");
   };
 
-  const handleAppointmentAction = async (id, newStatus) => {
-    const reasonToSave =
-      newStatus === "Rejected" ? rejectionReason.trim() : null;
+  const handleStatusUpdate = async (newStatus) => {
+    if (!selectedAppt) return;
 
-    if (newStatus === "Rejected" && !reasonToSave) {
-      alert("Please type the reason for rejecting this appointment.");
+    if (newStatus === "Rejected" && !rejectionReason.trim()) {
+      alert("Please enter a rejection reason before rejecting.");
       return;
     }
 
-    const res = await fetch(`http://localhost:3000/trainer/appointments/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: newStatus,
-        rejection_reason: reasonToSave,
-      }),
-    });
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(
+        `http://localhost:3000/trainer/appointments/${selectedAppt.appointment_id}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: newStatus,
+            rejection_reason:
+              newStatus === "Rejected" ? rejectionReason.trim() : null,
+          }),
+        }
+      );
 
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Failed to update appointment.");
-      return;
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to update appointment status.");
+        return;
+      }
+
+      if (setAppointments) {
+        setAppointments((prev) =>
+          prev.map((item) =>
+            item.appointment_id === selectedAppt.appointment_id
+              ? {
+                  ...item,
+                  appointment_status: newStatus,
+                  rejection_reason:
+                    newStatus === "Rejected" ? rejectionReason.trim() : null,
+                }
+              : item
+          )
+        );
+      }
+
+      closeModal();
+      if (onRefresh) onRefresh();
+    } catch (err) {
+      alert("Network error while updating appointment.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    if (onRefresh) onRefresh();
-    closeReviewModal();
   };
 
   return (
-    <>
-      <div className={`table-scroll ${isExpanded ? "table-scroll-expanded" : ""}`}>
-        <table className="simple-table">
+    <div>
+      <div
+        className={`table-scroll ${isExpanded ? "table-scroll-expanded" : ""}`}
+      >
+        <table className="simple-table appointments-table">
           <thead>
             <tr>
               <th>Client Name</th>
               <th>Date</th>
+              <th>Time</th>
               <th>Membership Type</th>
-              <th>Membership Period</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -68,48 +120,47 @@ const TrainerAppointments = ({
                 </td>
               </tr>
             ) : (
-              appointments.map((app) => {
-                const startDate = app.membership_start
-                  ? app.membership_start.split("T")[0]
-                  : null;
-                const endDate = app.membership_end
-                  ? app.membership_end.split("T")[0]
-                  : null;
-                const isCancelled = app.appointment_status === "Cancelled";
-                const statusClass = isCancelled
-                  ? "status-rejected"
-                  : `status-${app.appointment_status.toLowerCase()}`;
+              appointments.map((appt) => {
+                const status = appt.appointment_status;
+                const isClosed =
+                  status === "Rejected" || status === "Cancelled";
+                const statusClass =
+                  status === "Accepted"
+                    ? "status-accepted"
+                    : status === "Rejected" || status === "Cancelled"
+                    ? "status-rejected"
+                    : "status-pending";
 
                 return (
-                  <tr key={app.appointment_id}>
-                    <td>{app.full_name}</td>
-                    <td>{app.appointment_date ? app.appointment_date.split("T")[0] : ""}</td>
+                  <tr key={appt.appointment_id}>
                     <td>
-                      <strong>{app.membership_type || "No Membership"}</strong>
-                    </td>
-                    <td>
-                      {startDate && endDate ? `${startDate} to ${endDate}` : "N/A"}
-                    </td>
-                    <td>
-                      <strong className={statusClass}>
-                        {app.appointment_status}
-                      </strong>
-                      {app.rejection_reason && (
+                      <div>{appt.full_name}</div>
+                      {status === "Rejected" && appt.rejection_reason && (
                         <p className="rejection-text">
-                          Reason: {app.rejection_reason}
+                          Reason: {appt.rejection_reason}
                         </p>
                       )}
                     </td>
+                    <td>{formatLocalDate(appt.appointment_date)}</td>
                     <td>
-                      {!isCancelled ? (
+                      {formatTime12Hour(appt.start_time)} -{" "}
+                      {formatTime12Hour(appt.end_time)}
+                    </td>
+                    <td>{appt.membership_type || "N/A"}</td>
+                    <td>
+                      <strong className={statusClass}>{status}</strong>
+                    </td>
+                    <td>
+                      {isClosed ? (
+                        <span>—</span>
+                      ) : (
                         <button
+                          type="button"
                           className="btn-review"
-                          onClick={() => openReviewModal(app)}
+                          onClick={() => openReviewModal(appt)}
                         >
                           Review
                         </button>
-                      ) : (
-                        <span>—</span>
                       )}
                     </td>
                   </tr>
@@ -120,71 +171,86 @@ const TrainerAppointments = ({
         </table>
       </div>
 
-      {/* Appointment Review & Rejection Modal */}
-      {selectedApp && (
-        <div className="modal-overlay" onClick={closeReviewModal}>
+      {/* Review Modal */}
+      {selectedAppt && (
+        <div className="modal-overlay" onClick={closeModal}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <h3>Appointment Request Details</h3>
-            <p>
-              <strong>Client Name:</strong> {selectedApp.full_name}
-            </p>
-            <p>
-              <strong>Email:</strong> {selectedApp.email}
-            </p>
-            <p>
-              <strong>Contact:</strong> {selectedApp.contact_number}
-            </p>
-            <p>
-              <strong>Appointment Date:</strong>{" "}
-              {selectedApp.appointment_date ? selectedApp.appointment_date.split("T")[0] : ""}
-            </p>
-            <p>
-              <strong>Membership Type:</strong>{" "}
-              {selectedApp.membership_type || "No Membership"}
-            </p>
-            <p>
-              <strong>Membership Period:</strong>{" "}
-              {selectedApp.membership_start && selectedApp.membership_end
-                ? `${selectedApp.membership_start.split("T")[0]} to ${selectedApp.membership_end.split("T")[0]}`
-                : "N/A"}
-            </p>
-            <p>
-              <strong>Current Status:</strong> {selectedApp.appointment_status}
-            </p>
+            <div className="review-details">
+              <p>
+                <strong>Client Name:</strong> {selectedAppt.full_name}
+              </p>
+              <p>
+                <strong>Email:</strong> {selectedAppt.email || "N/A"}
+              </p>
+              <p>
+                <strong>Contact:</strong> {selectedAppt.contact_number || "N/A"}
+              </p>
+              <p>
+                <strong>Appointment Date:</strong>{" "}
+                {formatLocalDate(selectedAppt.appointment_date)}
+              </p>
+              <p>
+                <strong>Time Slot:</strong>{" "}
+                {formatTime12Hour(selectedAppt.start_time)} -{" "}
+                {formatTime12Hour(selectedAppt.end_time)}
+              </p>
+              <p>
+                <strong>Membership Type:</strong>{" "}
+                {selectedAppt.membership_type || "N/A"}
+              </p>
+              <p>
+                <strong>Membership Period:</strong>{" "}
+                {selectedAppt.membership_start && selectedAppt.membership_end
+                  ? `${formatLocalDate(selectedAppt.membership_start)} to ${formatLocalDate(selectedAppt.membership_end)}`
+                  : "N/A"}
+              </p>
+              <p>
+                <strong>Current Status:</strong>{" "}
+                {selectedAppt.appointment_status}
+              </p>
+            </div>
 
-            <label>Rejection Reason (Required if rejecting):</label>
-            <textarea
-              rows="3"
-              placeholder="Enter reason for rejection..."
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-            />
+            <div className="reject-section">
+              <label>Rejection Reason:</label>
+              <textarea
+                rows="3"
+                placeholder="Enter reason for rejection..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+              />
+            </div>
 
-            <div className="modal-actions">
+            <div className="modal-buttons">
               <button
+                type="button"
                 className="btn-accept"
-                onClick={() =>
-                  handleAppointmentAction(selectedApp.appointment_id, "Accepted")
-                }
+                disabled={isSubmitting}
+                onClick={() => handleStatusUpdate("Accepted")}
               >
                 Accept
               </button>
               <button
+                type="button"
                 className="btn-reject"
-                onClick={() =>
-                  handleAppointmentAction(selectedApp.appointment_id, "Rejected")
-                }
+                disabled={isSubmitting}
+                onClick={() => handleStatusUpdate("Rejected")}
               >
                 Reject
               </button>
-              <button className="btn-close" onClick={closeReviewModal}>
+              <button
+                type="button"
+                className="btn-close"
+                disabled={isSubmitting}
+                onClick={closeModal}
+              >
                 Close
               </button>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

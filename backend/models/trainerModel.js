@@ -1,6 +1,32 @@
 import pool from '../config/db.js';
 import { autoRejectExpiredPendingAppointments } from './clientModel.js';
 
+// Helper: Format 24-hr time to 12-hr AM/PM
+const formatSlotTime = (timeStr) => {
+    if (!timeStr) return '';
+    const [hStr, mStr] = String(timeStr).split(':');
+    const h = parseInt(hStr, 10);
+    const m = mStr || '00';
+    if (isNaN(h)) return timeStr;
+    const period = h >= 12 ? 'PM' : 'AM';
+    const hour12 = h % 12 || 12;
+    return `${hour12}:${m} ${period}`;
+};
+
+// Helper: Format date in local timezone (YYYY-MM-DD) without UTC day shift
+const formatLocalDate = (dateVal) => {
+    if (!dateVal) return '';
+    if (typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateVal.trim())) {
+        return dateVal.trim();
+    }
+    const d = new Date(dateVal);
+    if (isNaN(d)) return String(dateVal).split('T')[0];
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 // 3.7.1 Trainer login & change password lookup
 export const findTrainerByUsername = async (username) => {
     const [rows] = await pool.query(
@@ -28,7 +54,16 @@ export const getNotificationsByUserId = async (userId) => {
     return rows;
 };
 
-// Mark notifications as read
+// Mark single notification as read
+export const markSingleNotificationAsRead = async (notificationId) => {
+    const [result] = await pool.query(
+        'UPDATE notifications SET is_read = 1 WHERE notification_id = ?',
+        [notificationId]
+    );
+    return result;
+};
+
+// Mark all notifications as read
 export const markNotificationsAsRead = async (userId) => {
     const [result] = await pool.query(
         'UPDATE notifications SET is_read = 1 WHERE user_id = ?',
@@ -44,9 +79,13 @@ export const getAppointmentsByUserId = async (userId) => {
     const isMainTrainerAccount = Number(userId) === 2;
     const [rows] = await pool.query(
         `SELECT a.appointment_id, a.client_id, a.trainer_id, t.full_name AS trainer_name,
-                a.availability_id, a.appointment_date, a.start_time, a.end_time,
+                a.availability_id,
+                DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date,
+                a.start_time, a.end_time,
                 a.appointment_status, a.rejection_reason, c.full_name, c.email, c.contact_number,
-                m.membership_type, m.start_date AS membership_start, m.expiration_date AS membership_end,
+                m.membership_type,
+                DATE_FORMAT(m.start_date, '%Y-%m-%d') AS membership_start,
+                DATE_FORMAT(m.expiration_date, '%Y-%m-%d') AS membership_end,
                 m.status AS membership_status
          FROM appointments a
          JOIN trainers t ON a.trainer_id = t.trainer_id
@@ -101,7 +140,7 @@ export const updateAppointmentStatus = async (appointmentId, status, rejectionRe
             );
         }
 
-        const dateStr = new Date(appointment_date).toISOString().split('T')[0];
+        const dateStr = formatLocalDate(appointment_date);
         const title = status === 'Accepted' ? 'Appointment Accepted' : 'Appointment Rejected';
         const msg = status === 'Accepted'
             ? `Your appointment with ${trainer_name} on ${dateStr} has been Accepted.`
@@ -157,7 +196,7 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
 
     // 3. Mag-send ng notification sa bagong Trainer
     if (newTrainer.user_id) {
-        const dateStr = new Date(appt.appointment_date).toISOString().split('T')[0];
+        const dateStr = formatLocalDate(appt.appointment_date);
         const trainerMsg = `Trainer ${appt.old_trainer_name} referred client ${appt.client_name}'s session on ${dateStr} to you. Reason: ${referralReason}`;
         await pool.query(
             'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
@@ -213,20 +252,22 @@ export const getTrainerClientStats = async (trainerId, clientId = null) => {
     };
 };
 
-// Get ALL trainers' availability slots (6:00 AM - 10:00 PM) with Trainer Name
+// Get ALL trainers' availability slots (6:00 AM - 10:00 PM) - Latest added on TOP
 export const getAvailabilityByUserId = async () => {
     const [rows] = await pool.query(
-        `SELECT ta.availability_id, ta.trainer_id, t.user_id, t.full_name, ta.available_date, ta.start_time, ta.end_time, ta.slot_status
+        `SELECT ta.availability_id, ta.trainer_id, t.user_id, t.full_name,
+                DATE_FORMAT(ta.available_date, '%Y-%m-%d') AS available_date,
+                ta.start_time, ta.end_time, ta.slot_status
          FROM trainer_availability ta
          JOIN trainers t ON ta.trainer_id = t.trainer_id
          WHERE ta.start_time >= '06:00:00'
            AND ta.end_time <= '22:00:00'
-         ORDER BY ta.available_date ASC, ta.start_time ASC`
+         ORDER BY ta.availability_id DESC`
     );
     return rows;
 };
 
-// Add new availability slot for the selected trainer_id
+// Add new availability slot for the selected trainer_id (no notification insert)
 export const createAvailabilitySlot = async (trainerId, availableDate, startTime, endTime) => {
     const [trainers] = await pool.query(
         'SELECT trainer_id, user_id, full_name FROM trainers WHERE trainer_id = ?',
@@ -239,7 +280,15 @@ export const createAvailabilitySlot = async (trainerId, availableDate, startTime
         'INSERT INTO trainer_availability (trainer_id, available_date, start_time, end_time, slot_status) VALUES (?, ?, ?, ?, ?)',
         [trainerId, availableDate, startTime, endTime, 'Available']
     );
-    return { insertId: result.insertId, trainer_id: trainerId, user_id, full_name };
+
+    return {
+        availability_id: result.insertId,
+        insertId: result.insertId,
+        trainer_id: trainerId,
+        user_id,
+        full_name,
+        message: `Availability slot for ${full_name} on ${availableDate} (${formatSlotTime(startTime)} - ${formatSlotTime(endTime)}) has been added.`
+    };
 };
 
 // Delete availability slot (only if still Available)
