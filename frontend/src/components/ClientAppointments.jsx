@@ -170,7 +170,19 @@ const ClientAppointments = ({ appointments, availableSlots, onScheduleChanged })
                       {apptStatus === "Accepted" &&
                         appt.change_request_status === "Pending" && (
                           <p className="client-change-note">
-                            Reschedule: Pending Approval
+                            Reschedule: <span className="status-pending">Pending</span>
+                          </p>
+                        )}
+                      {apptStatus === "Accepted" &&
+                        appt.change_request_status === "Approved" && (
+                          <p className="client-change-note">
+                            Reschedule: <span className="status-accepted">Accepted</span>
+                          </p>
+                        )}
+                      {apptStatus === "Accepted" &&
+                        appt.change_request_status === "Declined" && (
+                          <p className="client-change-note">
+                            Reschedule: <span className="status-rejected">Rejected</span>
                           </p>
                         )}
                     </td>
