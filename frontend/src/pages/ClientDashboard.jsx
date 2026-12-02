@@ -281,6 +281,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
               <TrainerAppointmentRequest
                 clientId={client?.client_id}
                 slots={slots}
+                appointments={appointments}
                 onAppointmentBooked={fetchAllClientData}
               />
 
@@ -305,6 +306,7 @@ const ClientDashboard = ({ client, onLogout, onGoToChangePassword }) => {
               <TrainerAppointmentRequest
                 clientId={client?.client_id}
                 slots={slots}
+                appointments={appointments}
                 onAppointmentBooked={fetchAllClientData}
               />
               <ClientAppointments
