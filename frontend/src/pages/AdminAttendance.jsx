@@ -28,8 +28,8 @@ export default function AdminAttendance() {
   const fetchLogs = async (date = selectedDate) => {
     try {
       const url = date
-        ? `[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/attendance?date=${encodeURIComponent(date)}`
-        : "[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/attendance";
+        ? `http://localhost:3000/admin/attendance?date=${encodeURIComponent(date)}`
+        : "http://localhost:3000/admin/attendance";
       const res = await fetch(url);
       const data = await res.json();
       if (res.ok) {
@@ -37,7 +37,7 @@ export default function AdminAttendance() {
         setLogs(list);
       }
 
-      const summaryRes = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/dashboard-summary");
+      const summaryRes = await fetch("http://localhost:3000/admin/dashboard-summary");
       const summaryData = await summaryRes.json();
       if (summaryRes.ok && summaryData.data) {
         setTodayCount(summaryData.data.todayAttendance ?? 0);
@@ -84,7 +84,7 @@ export default function AdminAttendance() {
 
     setProcessing(true);
     try {
-      const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/attendance/scan", {
+      const res = await fetch("http://localhost:3000/admin/attendance/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qr_code: cleanCode }),

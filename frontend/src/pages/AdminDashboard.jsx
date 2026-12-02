@@ -17,7 +17,7 @@ export default function AdminDashboard({ onNavigate }) {
     try {
       setLoading(true);
       setError("");
-      const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/dashboard-summary");
+      const res = await fetch("http://localhost:3000/admin/dashboard-summary");
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed to load dashboard summary.");
       setSummary(data.data);
@@ -46,17 +46,17 @@ export default function AdminDashboard({ onNavigate }) {
 
     try {
       if (cardKey === "members") {
-        const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/clients");
+        const res = await fetch("http://localhost:3000/admin/clients");
         const data = await res.json();
         if (res.ok) setDetailList(data.data || []);
       } else if (cardKey === "active") {
-        const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships");
+        const res = await fetch("http://localhost:3000/admin/memberships");
         const data = await res.json();
         if (res.ok) {
           setDetailList((data.data || []).filter((m) => m.status === "Active"));
         }
       } else if (cardKey === "expired") {
-        const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/memberships");
+        const res = await fetch("http://localhost:3000/admin/memberships");
         const data = await res.json();
         if (res.ok) {
           setDetailList((data.data || []).filter((m) => m.status === "Expired"));
@@ -64,7 +64,7 @@ export default function AdminDashboard({ onNavigate }) {
       } else if (cardKey === "attendance") {
         const now = new Date();
         const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        const res = await fetch(`[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/admin/attendance?date=${today}`);
+        const res = await fetch(`http://localhost:3000/admin/attendance?date=${today}`);
         const data = await res.json();
         if (res.ok) setDetailList(data.data || []);
       }

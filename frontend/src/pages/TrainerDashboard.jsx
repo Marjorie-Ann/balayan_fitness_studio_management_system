@@ -1,194 +1,75 @@
-import { useState, useEffect } from "react";
-
-const API_BASE_URL = "https://marked-plants-default-deutschland.trycloudflare.com";
-
-// 12-hour format (para sa Trainer Availability)
-const formatTime = (timeStr) => {
-  if (!timeStr) return "";
-  const [hourStr, minuteStr] = timeStr.split(":");
-  let hour = parseInt(hourStr, 10);
-  const ampm = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12 || 12;
-  return `${hour}:${minuteStr} ${ampm}`;
-};
-
-// BMI calculation (1 decimal place) + Remarks / Category
-const calculateBmiInfo = (heightCm, weightKg) => {
-  const h = Number(heightCm);
-  const w = Number(weightKg);
-  if (!h || !w || h <= 0 || w <= 0) return null;
-
-  const bmi = w / Math.pow(h / 100, 2);
-  let remarks = "Normal";
-  if (bmi < 18.5) remarks = "Underweight";
-  else if (bmi >= 25 && bmi < 30) remarks = "Overweight";
-  else if (bmi >= 30) remarks = "Obese";
-
-  return {
-    value: bmi.toFixed(1),
-    remarks,
-  };
-};
-
-const getBmiRemarksFromValue = (bmiVal) => {
-  const bmi = Number(bmiVal);
-  if (bmi < 18.5) return "Underweight";
-  if (bmi < 25) return "Normal";
-  if (bmi < 30) return "Overweight";
-  return "Obese";
-};
+import { useState, useEffect, useCallback } from "react";
+import TrainerAppointments from "../components/TrainerAppointments";
+import TrainerAvailability from "../components/TrainerAvailability";
+import TrainerFitnessProgress from "../components/TrainerFitnessProgress";
 
 const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
-  // Active Sidebar Tab: 'overview' | 'appointments' | 'availability' | 'progress'
   const [activeTab, setActiveTab] = useState("overview");
-  // Collapsible Right Sidebar state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotif, setShowNotif] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [appointments, setAppointments] = useState([]);
-
-  // States para sa Appointment Review & Rejection
-  const [selectedApp, setSelectedApp] = useState(null);
-  const [rejectionReason, setRejectionReason] = useState("");
-
-  // States para sa Trainer Availability & Trainers Dropdown
   const [trainersList, setTrainersList] = useState([]);
-  const [selectedTrainerId, setSelectedTrainerId] = useState("");
   const [availability, setAvailability] = useState([]);
-  const [availDate, setAvailDate] = useState("");
-  const [availStart, setAvailStart] = useState("08:00");
-  const [availEnd, setAvailEnd] = useState("09:00");
-  const [availError, setAvailError] = useState("");
-
-  // States para sa Client Referral (Accepted Appointments Only)
-  const [referAppointmentId, setReferAppointmentId] = useState("");
-  const [referNewTrainerId, setReferNewTrainerId] = useState("");
-  const [referReason, setReferReason] = useState("");
-  const [referError, setReferError] = useState("");
-  const [referSuccess, setReferSuccess] = useState("");
-
-  // States para sa Fitness Progress
   const [myClients, setMyClients] = useState([]);
   const [progressRecords, setProgressRecords] = useState([]);
-  const [progClientId, setProgClientId] = useState("");
-  const [progHeight, setProgHeight] = useState("");
-  const [progWeight, setProgWeight] = useState("");
-  const [progError, setProgError] = useState("");
-
-  const now = new Date();
-  const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   // Hugutin ang actual trainer object kahit naka-wrap sa .trainer, .user, o .data
   const resolvedTrainer = trainer?.trainer || trainer?.user || trainer?.data || trainer;
   const trainerName = resolvedTrainer?.full_name || resolvedTrainer?.username || "Trainer";
   const userId = resolvedTrainer?.user_id || resolvedTrainer?.id;
 
-  const refreshTrainerDashboardData = () => {
+  const refreshTrainerDashboardData = useCallback(() => {
     if (!userId) return;
 
-    fetch(`${API_BASE_URL}/trainer/notifications/${userId}`)
+    fetch(`http://localhost:3000/trainer/notifications/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setNotifications(data);
       });
 
-    fetch(`${API_BASE_URL}/trainer/appointments/${userId}`)
+    fetch(`http://localhost:3000/trainer/appointments/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setAppointments(data);
       });
 
-    fetch(`${API_BASE_URL}/trainer/availability/${userId}`)
+    fetch(`http://localhost:3000/trainer/availability/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setAvailability(data);
       });
 
-    fetch(`${API_BASE_URL}/trainer/all-trainers`)
+    fetch("http://localhost:3000/trainer/all-trainers")
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
           setTrainersList(data);
-          const current = data.find(
-            (t) => Number(t.user_id) === Number(userId) && Number(t.active_clients) < 35
-          );
-          const firstAvailable = data.find((t) => Number(t.active_clients) < 35);
-          setSelectedTrainerId(
-            current
-              ? current.trainer_id
-              : firstAvailable
-              ? firstAvailable.trainer_id
-              : data[0].trainer_id
-          );
         }
       });
 
-    fetch(`${API_BASE_URL}/trainer/my-clients/${userId}`)
+    fetch(`http://localhost:3000/trainer/my-clients/${userId}`)
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data)) {
-          setMyClients(data);
-          if (data.length > 0) setProgClientId(data[0].client_id);
-        }
+        if (Array.isArray(data)) setMyClients(data);
       });
 
-    fetch(`${API_BASE_URL}/trainer/fitness-progress/${userId}`)
+    fetch(`http://localhost:3000/trainer/fitness-progress/${userId}`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setProgressRecords(data);
       });
-  };
+  }, [userId]);
 
   useEffect(() => {
     refreshTrainerDashboardData();
-  }, [userId]);
+  }, [refreshTrainerDashboardData]);
 
-  // Accepted appointments lang ang pwedeng i-refer sa ibang trainer
   const acceptedAppointments = appointments.filter(
     (app) => app.appointment_status === "Accepted"
   );
-
-  // Sync default selected appointment sa Referral dropdown
-  useEffect(() => {
-    if (acceptedAppointments.length > 0) {
-      const exists = acceptedAppointments.some(
-        (a) => Number(a.appointment_id) === Number(referAppointmentId)
-      );
-      if (!exists) {
-        setReferAppointmentId(acceptedAppointments[0].appointment_id);
-      }
-    } else {
-      setReferAppointmentId("");
-    }
-  }, [acceptedAppointments, referAppointmentId]);
-
-  // Available trainers maliban sa current trainer ng napiling appointment
-  const selectedReferralApp = acceptedAppointments.find(
-    (a) => Number(a.appointment_id) === Number(referAppointmentId)
-  );
-  const referralTrainerOptions = trainersList.filter(
-    (t) => Number(t.trainer_id) !== Number(selectedReferralApp?.trainer_id)
-  );
-
-  useEffect(() => {
-    if (referralTrainerOptions.length > 0) {
-      const exists = referralTrainerOptions.some(
-        (t) => Number(t.trainer_id) === Number(referNewTrainerId)
-      );
-      if (!exists) {
-        const firstOpen = referralTrainerOptions.find(
-          (t) => Number(t.active_clients) < 35
-        );
-        setReferNewTrainerId(
-          firstOpen ? firstOpen.trainer_id : referralTrainerOptions[0].trainer_id
-        );
-      }
-    } else {
-      setReferNewTrainerId("");
-    }
-  }, [referralTrainerOptions, referNewTrainerId]);
 
   // Lahat ng unique clients na may 'Accepted' appointment
   const dropdownClients = (() => {
@@ -206,19 +87,6 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
       full_name,
     }));
   })();
-
-  useEffect(() => {
-    if (dropdownClients.length > 0) {
-      const exists = dropdownClients.some(
-        (c) => Number(c.client_id) === Number(progClientId)
-      );
-      if (!exists) {
-        setProgClientId(dropdownClients[0].client_id);
-      }
-    } else {
-      setProgClientId("");
-    }
-  }, [dropdownClients, progClientId]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -290,564 +158,20 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
     );
   });
 
-  const liveBmi = calculateBmiInfo(progHeight, progWeight);
-
   const handleSelectTab = (tab) => {
     setActiveTab(tab);
     setIsSidebarOpen(false);
   };
 
   const markAllAsRead = async () => {
-    await fetch(`${API_BASE_URL}/trainer/notifications/${userId}/read`, {
+    await fetch(`http://localhost:3000/trainer/notifications/${userId}/read`, {
       method: "PUT",
     });
     setNotifications(notifications.map((n) => ({ ...n, read: 1 })));
   };
 
-  const openReviewModal = (app) => {
-    setSelectedApp(app);
-    setRejectionReason(app.rejection_reason || "");
-  };
-
-  const closeReviewModal = () => {
-    setSelectedApp(null);
-    setRejectionReason("");
-  };
-
-  const handleAppointmentAction = async (id, newStatus) => {
-    const reasonToSave =
-      newStatus === "Rejected" ? rejectionReason.trim() : null;
-
-    if (newStatus === "Rejected" && !reasonToSave) {
-      alert("Please type the reason for rejecting this appointment.");
-      return;
-    }
-
-    const res = await fetch(`${API_BASE_URL}/trainer/appointments/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: newStatus,
-        rejection_reason: reasonToSave,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Failed to update appointment.");
-      return;
-    }
-
-    refreshTrainerDashboardData();
-    closeReviewModal();
-  };
-
-  const handleReferClient = async (e) => {
-    e.preventDefault();
-    setReferError("");
-    setReferSuccess("");
-
-    const res = await fetch(
-      `${API_BASE_URL}/trainer/refer-client/${referAppointmentId}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          new_trainer_id: referNewTrainerId,
-          referral_reason: referReason,
-        }),
-      }
-    );
-
-    const data = await res.json();
-    if (!res.ok) {
-      setReferError(data.error || "Failed to refer client.");
-      return;
-    }
-
-    setReferSuccess(data.message || "Client referred successfully.");
-    setReferReason("");
-    refreshTrainerDashboardData();
-  };
-
-  const handleAddAvailability = async (e) => {
-    e.preventDefault();
-    setAvailError("");
-
-    const res = await fetch(`${API_BASE_URL}/trainer/availability/${userId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        trainer_id: selectedTrainerId,
-        available_date: availDate,
-        start_time: availStart,
-        end_time: availEnd,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      setAvailError(data.error || "Failed to add schedule.");
-      return;
-    }
-
-    setAvailability([...availability, data]);
-    setAvailDate("");
-  };
-
-  const handleDeleteAvailability = async (availabilityId) => {
-    const res = await fetch(`${API_BASE_URL}/trainer/availability/${availabilityId}`, {
-      method: "DELETE",
-    });
-
-    if (res.ok) {
-      setAvailability(availability.filter((s) => s.availability_id !== availabilityId));
-    }
-  };
-
-  const handleAddProgress = async (e) => {
-    e.preventDefault();
-    setProgError("");
-
-    const res = await fetch(`${API_BASE_URL}/trainer/fitness-progress/${userId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_id: progClientId,
-        height_cm: progHeight,
-        weight_kg: progWeight,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      setProgError(data.error || "Failed to record fitness progress.");
-      return;
-    }
-
-    setProgressRecords([data, ...progressRecords]);
-    setProgHeight("");
-    setProgWeight("");
-  };
-
-  const handleDeleteProgress = async (progressId) => {
-    const res = await fetch(`${API_BASE_URL}/trainer/fitness-progress/${progressId}`, {
-      method: "DELETE",
-    });
-
-    if (res.ok) {
-      setProgressRecords(progressRecords.filter((r) => r.progress_id !== progressId));
-    }
-  };
-
-  // Reusable Appointment Requests Table
-  const renderAppointmentsTable = (rows, isExpanded = false) => (
-    <div className={`table-scroll ${isExpanded ? "table-scroll-expanded" : ""}`}>
-      <table className="simple-table">
-        <thead>
-          <tr>
-            <th>Client Name</th>
-            <th>Date</th>
-            <th>Membership Type</th>
-            <th>Membership Period</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan="6" className="table-empty">
-                No appointment requests found.
-              </td>
-            </tr>
-          ) : (
-            rows.map((app) => {
-              const startDate = app.membership_start
-                ? app.membership_start.split("T")[0]
-                : null;
-              const endDate = app.membership_end
-                ? app.membership_end.split("T")[0]
-                : null;
-
-              return (
-                <tr key={app.appointment_id}>
-                  <td>{app.full_name}</td>
-                  <td>{app.appointment_date ? app.appointment_date.split("T")[0] : ""}</td>
-                  <td>
-                    <strong>{app.membership_type || "No Membership"}</strong>
-                  </td>
-                  <td>
-                    {startDate && endDate ? `${startDate} to ${endDate}` : "N/A"}
-                  </td>
-                  <td>
-                    <strong className={`status-${app.appointment_status.toLowerCase()}`}>
-                      {app.appointment_status}
-                    </strong>
-                    {app.rejection_reason && (
-                      <p className="rejection-text">
-                        Reason: {app.rejection_reason}
-                      </p>
-                    )}
-                  </td>
-                  <td>
-                    <button
-                      className="btn-review"
-                      onClick={() => openReviewModal(app)}
-                    >
-                      Review
-                    </button>
-                  </td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-
-  // Reusable Trainer Availability + Client Referral Section
-  const renderAvailabilitySection = (rows, isExpanded = false) => (
-    <>
-      <form className="avail-form" onSubmit={handleAddAvailability}>
-        <select
-          value={selectedTrainerId}
-          onChange={(e) => setSelectedTrainerId(Number(e.target.value))}
-          required
-        >
-          {trainersList.map((t) => {
-            const count = Number(t.active_clients || 0);
-            const isFull = count >= 35;
-            return (
-              <option key={t.trainer_id} value={t.trainer_id} disabled={isFull}>
-                {t.full_name} ({count}/35 Clients{isFull ? " - FULL" : ""})
-              </option>
-            );
-          })}
-        </select>
-
-        <input
-          type="date"
-          min={todayDate}
-          value={availDate}
-          onChange={(e) => setAvailDate(e.target.value)}
-          required
-        />
-        <input
-          type="time"
-          min="06:00"
-          max="22:00"
-          value={availStart}
-          onChange={(e) => setAvailStart(e.target.value)}
-          required
-        />
-        <span>to</span>
-        <input
-          type="time"
-          min="06:00"
-          max="22:00"
-          value={availEnd}
-          onChange={(e) => setAvailEnd(e.target.value)}
-          required
-        />
-        <button type="submit" className="btn-review">Add Slot</button>
-      </form>
-
-      {availError && <p className="form-error-msg">{availError}</p>}
-
-      <div className={`table-scroll table-spaced ${isExpanded ? "table-scroll-expanded" : ""}`}>
-        <table className="simple-table">
-          <thead>
-            <tr>
-              <th>Trainer Name</th>
-              <th>Available Date</th>
-              <th>Time Slot</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan="5" className="table-empty">
-                  No availability schedules added yet.
-                </td>
-              </tr>
-            ) : (
-              rows.map((slot) => (
-                <tr key={slot.availability_id}>
-                  <td>{slot.full_name}</td>
-                  <td>{slot.available_date.split("T")[0]}</td>
-                  <td>
-                    {formatTime(slot.start_time)} - {formatTime(slot.end_time)}
-                  </td>
-                  <td>
-                    <strong
-                      className={
-                        slot.slot_status === "Available"
-                          ? "status-available"
-                          : "status-booked"
-                      }
-                    >
-                      {slot.slot_status}
-                    </strong>
-                  </td>
-                  <td>
-                    {slot.slot_status === "Available" ? (
-                      <button
-                        className="btn-reject"
-                        onClick={() => handleDeleteAvailability(slot.availability_id)}
-                      >
-                        Delete
-                      </button>
-                    ) : (
-                      <span>Booked</span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* CLIENT REFERRAL TO ANOTHER TRAINER (Accepted Appointments Only) */}
-      <div className="referral-section">
-        <h4>Refer Accepted Client to Another Trainer</h4>
-        <p className="client-subtext">
-          Transfer an accepted client schedule to another trainer in case of emergency or schedule conflict.
-        </p>
-
-        <form className="referral-form" onSubmit={handleReferClient}>
-          <select
-            value={referAppointmentId}
-            onChange={(e) => setReferAppointmentId(Number(e.target.value))}
-            disabled={acceptedAppointments.length === 0}
-            required
-          >
-            {acceptedAppointments.length === 0 ? (
-              <option value="">No accepted appointments available</option>
-            ) : (
-              acceptedAppointments.map((app) => {
-                const dateStr = app.appointment_date
-                  ? app.appointment_date.split("T")[0]
-                  : "";
-                const timeRange =
-                  app.start_time && app.end_time
-                    ? ` | ${formatTime(app.start_time)} - ${formatTime(app.end_time)}`
-                    : "";
-                return (
-                  <option key={app.appointment_id} value={app.appointment_id}>
-                    {app.full_name} ({dateStr}
-                    {timeRange}) - Current: {app.trainer_name}
-                  </option>
-                );
-              })
-            )}
-          </select>
-
-          <select
-            value={referNewTrainerId}
-            onChange={(e) => setReferNewTrainerId(Number(e.target.value))}
-            disabled={
-              acceptedAppointments.length === 0 ||
-              referralTrainerOptions.length === 0
-            }
-            required
-          >
-            {referralTrainerOptions.length === 0 ? (
-              <option value="">No other trainers available</option>
-            ) : (
-              referralTrainerOptions.map((t) => {
-                const count = Number(t.active_clients || 0);
-                const isFull = count >= 35;
-                return (
-                  <option
-                    key={t.trainer_id}
-                    value={t.trainer_id}
-                    disabled={isFull}
-                  >
-                    Refer to: {t.full_name} ({count}/35 Clients
-                    {isFull ? " - FULL" : ""})
-                  </option>
-                );
-              })
-            )}
-          </select>
-
-          <input
-            type="text"
-            placeholder="Reason for referral (e.g. Emergency)"
-            value={referReason}
-            onChange={(e) => setReferReason(e.target.value)}
-            disabled={acceptedAppointments.length === 0}
-            required
-          />
-
-          <button
-            type="submit"
-            className="btn-review"
-            disabled={
-              acceptedAppointments.length === 0 ||
-              referralTrainerOptions.length === 0
-            }
-          >
-            Refer Client
-          </button>
-        </form>
-
-        {referError && <p className="form-error-msg">{referError}</p>}
-        {referSuccess && <p className="client-success-msg">{referSuccess}</p>}
-      </div>
-    </>
-  );
-
-  // Reusable Client Fitness Progress & BMI Calculator Section
-  const renderProgressSection = (rows, isExpanded = false) => (
-    <>
-      <form className="progress-form" onSubmit={handleAddProgress}>
-        <select
-          value={progClientId}
-          onChange={(e) => setProgClientId(Number(e.target.value))}
-          required
-        >
-          {dropdownClients.length === 0 ? (
-            <option value="">No accepted clients yet</option>
-          ) : (
-            dropdownClients.map((c) => (
-              <option key={c.client_id} value={c.client_id}>
-                {c.full_name}
-              </option>
-            ))
-          )}
-        </select>
-
-        <input
-          type="number"
-          step="1"
-          min="50"
-          max="300"
-          placeholder="Height (cm)"
-          value={progHeight}
-          onKeyDown={(e) => [".", ",", "e", "E", "+", "-"].includes(e.key) && e.preventDefault()}
-          onChange={(e) => setProgHeight(e.target.value.replace(/\D/g, ""))}
-          required
-        />
-
-        <input
-          type="number"
-          step="1"
-          min="20"
-          max="500"
-          placeholder="Weight (kg)"
-          value={progWeight}
-          onKeyDown={(e) => [".", ",", "e", "E", "+", "-"].includes(e.key) && e.preventDefault()}
-          onChange={(e) => setProgWeight(e.target.value.replace(/\D/g, ""))}
-          required
-        />
-
-        <button
-          type="submit"
-          className="btn-review"
-          disabled={dropdownClients.length === 0}
-        >
-          Add Record Progress
-        </button>
-      </form>
-
-      <div className="bmi-preview-bar">
-        <span>
-          <strong>BMI Calculator:</strong>{" "}
-          {liveBmi ? (
-            <>
-              <strong>{liveBmi.value}</strong>{" "}
-              <span className={`bmi-badge bmi-${liveBmi.remarks.toLowerCase()}`}>
-                {liveBmi.remarks}
-              </span>
-            </>
-          ) : (
-            "Enter height (cm) and weight (kg) to calculate BMI"
-          )}
-        </span>
-      </div>
-
-      {progError && <p className="form-error-msg">{progError}</p>}
-
-      <div className={`table-scroll table-spaced ${isExpanded ? "table-scroll-expanded" : ""}`}>
-        <table className="simple-table">
-          <thead>
-            <tr>
-              <th>Client Name</th>
-              <th>Date Recorded</th>
-              <th>Height (cm)</th>
-              <th>Weight (kg)</th>
-              <th>BMI</th>
-              <th>Remarks</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan="7" className="table-empty">
-                  No fitness progress records yet.
-                </td>
-              </tr>
-            ) : (
-              rows.map((rec) => {
-                const hasStoredBmi = Number(rec.bmi) > 0;
-                const fallback = calculateBmiInfo(rec.height_cm, rec.weight_kg);
-                const bmiValue = hasStoredBmi
-                  ? Number(rec.bmi).toFixed(1)
-                  : fallback?.value || "-";
-                const bmiRemarks =
-                  rec.remarks ||
-                  (hasStoredBmi
-                    ? getBmiRemarksFromValue(rec.bmi)
-                    : fallback?.remarks || "");
-
-                return (
-                  <tr key={rec.progress_id}>
-                    <td>{rec.client_name}</td>
-                    <td>{rec.recorded_date ? rec.recorded_date.split("T")[0] : ""}</td>
-                    <td>{Math.round(Number(rec.height_cm))} cm</td>
-                    <td>{Math.round(Number(rec.weight_kg))} kg</td>
-                    <td>
-                      <strong>{bmiValue}</strong>
-                    </td>
-                    <td>
-                      {bmiRemarks ? (
-                        <span
-                          className={`bmi-badge bmi-${bmiRemarks.toLowerCase()}`}
-                        >
-                          {bmiRemarks}
-                        </span>
-                      ) : (
-                        "-"
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        className="btn-reject"
-                        onClick={() => handleDeleteProgress(rec.progress_id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-
   return (
     <div className="dash-layout">
-      {/* OVERLAY KAPAG BUKAS ANG SIDEBAR */}
       {isSidebarOpen && (
         <div
           className="sidebar-backdrop"
@@ -1095,7 +419,11 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                   </button>
                 </div>
 
-                {renderAppointmentsTable(filteredAppointments, false)}
+                <TrainerAppointments
+                  appointments={filteredAppointments}
+                  isExpanded={false}
+                  onRefresh={refreshTrainerDashboardData}
+                />
               </div>
 
               {/* 2. Trainer Availability Overview */}
@@ -1111,7 +439,15 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                   </button>
                 </div>
 
-                {renderAvailabilitySection(filteredAvailability, false)}
+                <TrainerAvailability
+                  userId={userId}
+                  availability={filteredAvailability}
+                  setAvailability={setAvailability}
+                  trainersList={trainersList}
+                  acceptedAppointments={acceptedAppointments}
+                  isExpanded={false}
+                  onRefresh={refreshTrainerDashboardData}
+                />
               </div>
 
               {/* 3. Client Fitness Progress Overview */}
@@ -1127,7 +463,13 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
                   </button>
                 </div>
 
-                {renderProgressSection(filteredProgress, false)}
+                <TrainerFitnessProgress
+                  userId={userId}
+                  dropdownClients={dropdownClients}
+                  progressRecords={filteredProgress}
+                  setProgressRecords={setProgressRecords}
+                  isExpanded={false}
+                />
               </div>
             </>
           )}
@@ -1141,7 +483,11 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
               </div>
 
               <div className="dash-box dash-box-expanded">
-                {renderAppointmentsTable(filteredAppointments, true)}
+                <TrainerAppointments
+                  appointments={filteredAppointments}
+                  isExpanded={true}
+                  onRefresh={refreshTrainerDashboardData}
+                />
               </div>
             </>
           )}
@@ -1155,7 +501,15 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
               </div>
 
               <div className="dash-box dash-box-expanded">
-                {renderAvailabilitySection(filteredAvailability, true)}
+                <TrainerAvailability
+                  userId={userId}
+                  availability={filteredAvailability}
+                  setAvailability={setAvailability}
+                  trainersList={trainersList}
+                  acceptedAppointments={acceptedAppointments}
+                  isExpanded={true}
+                  onRefresh={refreshTrainerDashboardData}
+                />
               </div>
             </>
           )}
@@ -1169,77 +523,18 @@ const DashboardPage = ({ trainer, onLogout, onGoToChangePassword }) => {
               </div>
 
               <div className="dash-box dash-box-expanded">
-                {renderProgressSection(filteredProgress, true)}
+                <TrainerFitnessProgress
+                  userId={userId}
+                  dropdownClients={dropdownClients}
+                  progressRecords={filteredProgress}
+                  setProgressRecords={setProgressRecords}
+                  isExpanded={true}
+                />
               </div>
             </>
           )}
         </main>
       </div>
-
-      {/* Appointment Review & Rejection Modal */}
-      {selectedApp && (
-        <div className="modal-overlay" onClick={closeReviewModal}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <h3>Appointment Request Details</h3>
-            <p>
-              <strong>Client Name:</strong> {selectedApp.full_name}
-            </p>
-            <p>
-              <strong>Email:</strong> {selectedApp.email}
-            </p>
-            <p>
-              <strong>Contact:</strong> {selectedApp.contact_number}
-            </p>
-            <p>
-              <strong>Appointment Date:</strong>{" "}
-              {selectedApp.appointment_date ? selectedApp.appointment_date.split("T")[0] : ""}
-            </p>
-            <p>
-              <strong>Membership Type:</strong>{" "}
-              {selectedApp.membership_type || "No Membership"}
-            </p>
-            <p>
-              <strong>Membership Period:</strong>{" "}
-              {selectedApp.membership_start && selectedApp.membership_end
-                ? `${selectedApp.membership_start.split("T")[0]} to ${selectedApp.membership_end.split("T")[0]}`
-                : "N/A"}
-            </p>
-            <p>
-              <strong>Current Status:</strong> {selectedApp.appointment_status}
-            </p>
-
-            <label>Rejection Reason (Required if rejecting):</label>
-            <textarea
-              rows="3"
-              placeholder="Enter reason for rejection..."
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-            />
-
-            <div className="modal-actions">
-              <button
-                className="btn-accept"
-                onClick={() =>
-                  handleAppointmentAction(selectedApp.appointment_id, "Accepted")
-                }
-              >
-                Accept
-              </button>
-              <button
-                className="btn-reject"
-                onClick={() =>
-                  handleAppointmentAction(selectedApp.appointment_id, "Rejected")
-                }
-              >
-                Reject
-              </button>
-              <button className="btn-close" onClick={closeReviewModal}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

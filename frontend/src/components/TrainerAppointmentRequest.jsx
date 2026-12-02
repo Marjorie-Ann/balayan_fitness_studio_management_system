@@ -44,7 +44,7 @@ const TrainerAppointmentRequest = ({ clientId, slots, onAppointmentBooked }) => 
 
     setSubmitting(true);
     try {
-      const res = await fetch("[https://bagong-backend-link.trycloudflare.com](https://bagong-backend-link.trycloudflare.com)/client/appointments", {
+      const res = await fetch("http://localhost:3000/client/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
