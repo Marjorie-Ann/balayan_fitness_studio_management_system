@@ -1,4 +1,4 @@
-// Objective 2.2.1: Display membership information
+// Objective 2.2.1: Membership information
 const ClientMembership = ({ memberships }) => {
   const formatDate = (dateStr) => {
     if (!dateStr) return "N/A";
@@ -12,7 +12,7 @@ const ClientMembership = ({ memberships }) => {
   if (!memberships || memberships.length === 0) {
     return (
       <div className="dash-box">
-        <h3>Display Membership Information</h3>
+        <h3>Membership Information</h3>
         <p className="table-empty">No membership records found.</p>
       </div>
     );
@@ -24,7 +24,7 @@ const ClientMembership = ({ memberships }) => {
   return (
     <div className="dash-box">
       <div className="dash-box-header-row">
-        <h3>Display Membership Information</h3>
+        <h3>Membership Information</h3>
         <span className={isActive ? "client-badge-active" : "client-badge-expired"}>
           {current.status}
         </span>
