@@ -113,16 +113,13 @@ export const updateAppointmentStatus = async (appointmentId, status, rejectionRe
     return result.affectedRows;
 };
 
-// Refer an Accepted appointment to another trainer + notify client & new trainer
+// Refer an Accepted appointment to another trainer (direct update to appointment status, no notification)
 export const referAppointmentToTrainer = async (appointmentId, newTrainerId, referralReason) => {
     const [apptRows] = await pool.query(
         `SELECT a.appointment_id, a.client_id, a.trainer_id AS old_trainer_id, a.availability_id,
-                a.appointment_date, a.start_time, a.end_time,
-                c.user_id AS client_user_id, c.full_name AS client_name,
-                old_t.full_name AS old_trainer_name
+                c.full_name AS client_name
          FROM appointments a
          JOIN clients c ON a.client_id = c.client_id
-         JOIN trainers old_t ON a.trainer_id = old_t.trainer_id
          WHERE a.appointment_id = ?`,
         [appointmentId]
     );
@@ -139,10 +136,10 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
     const appt = apptRows[0];
     const newTrainer = newTrainerRows[0];
 
-    // 1. Ilipat ang appointment sa bagong trainer
+    // 1. Ilipat ang appointment sa bagong trainer at i-save ang referral_reason
     await pool.query(
-        'UPDATE appointments SET trainer_id = ? WHERE appointment_id = ?',
-        [newTrainer.trainer_id, appointmentId]
+        'UPDATE appointments SET trainer_id = ?, referral_reason = ? WHERE appointment_id = ?',
+        [newTrainer.trainer_id, referralReason, appointmentId]
     );
 
     // 2. Ilipat din ang naka-book na slot sa trainer_availability kung naka-link
@@ -153,28 +150,11 @@ export const referAppointmentToTrainer = async (appointmentId, newTrainerId, ref
         );
     }
 
-    const dateStr = new Date(appt.appointment_date).toISOString().split('T')[0];
-
-    // 3. Mag-send ng notification sa Client (dahil sa reason ng trainer)
-    const clientMsg = `Trainer ${appt.old_trainer_name} referred your scheduled session on ${dateStr} to Trainer ${newTrainer.full_name}. Reason: ${referralReason}`;
-    await pool.query(
-        'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
-        [appt.client_user_id, 'Trainer Referral', clientMsg]
-    );
-
-    // 4. Mag-send din ng notification sa bagong Trainer
-    if (newTrainer.user_id) {
-        const trainerMsg = `Trainer ${appt.old_trainer_name} referred client ${appt.client_name}'s session on ${dateStr} to you. Reason: ${referralReason}`;
-        await pool.query(
-            'INSERT INTO notifications (user_id, title, message, is_read) VALUES (?, ?, ?, 0)',
-            [newTrainer.user_id, 'Client Referral', trainerMsg]
-        );
-    }
-
     return {
         message: `Client ${appt.client_name} successfully referred to ${newTrainer.full_name}.`,
         new_trainer_id: newTrainer.trainer_id,
-        new_trainer_name: newTrainer.full_name
+        new_trainer_name: newTrainer.full_name,
+        referral_reason: referralReason
     };
 };
 
